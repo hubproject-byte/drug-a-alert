@@ -36,9 +36,8 @@ the holdout is touched once, for the final comparison.
 - **Gradient Boosting** (scikit-learn `HistGradientBoostingClassifier`) — captures non-linear effects and
   interactions; the standard strong baseline for tabular data.
 
-Random Forest was also tried in exploration (CV ROC-AUC ~0.70) and dropped: no gain, larger artifact.
-LightGBM/XGBoost were not needed — scikit-learn's gradient boosting gives the same model family without an
-extra dependency (which also matters for new Python versions and Docker image size).
+A wider benchmark (Decision 4b) also tested XGBoost, LightGBM, Random Forest and a neural network, each
+tuned with HyperOpt; none justified replacing the production pair.
 
 ### 4. Champion rule: simplicity wins ties
 Keep Logistic Regression unless Gradient Boosting beats it on holdout ROC-AUC by more than **0.01**
@@ -49,6 +48,28 @@ cherry-picked.
 The models are statistically indistinguishable; Logistic Regression is the champion.
 The absence of a gain from boosting is itself informative: the signal is mostly additive
 (place of diagnosis, age, physician specialty/state), with no strong interactions to exploit.
+
+### 4b. Wider benchmark: 6 model families, HyperOpt tuning
+`experiments/model_benchmark.py` → `reports/model_benchmark.md`. Each model got 30 HyperOpt (TPE) trials on
+5-fold CV in the training period, then one holdout score; the top models were re-compared over 25 paired
+splits (5×5 repeated CV) because picking the best of 6 on one 517-patient holdout overstates the winner.
+
+| Model | Holdout ROC-AUC | Mean over 25 splits | vs LR (25 splits) | Beats LR |
+|---|---|---|---|---|
+| XGBoost | 0.699 | 0.711 | +0.005 | 17/25 |
+| LightGBM | 0.694 | 0.710 | +0.005 | 12/25 |
+| Random Forest | 0.692 | 0.700 | −0.005 | 10/25 |
+| **Logistic Regression** | 0.681 | 0.706 | — | — |
+| Gradient Boosting (sklearn) | 0.678 | — | — | — |
+| Neural Network (MLP) | 0.647 | — | — | — |
+
+XGBoost's single-holdout lead (+0.018, bootstrap 95% CI −0.011 to +0.046) shrinks to **+0.005** on repeated
+splits — below the 0.01 champion margin and well within split-to-split noise (±0.02). HyperOpt tuning of
+Logistic Regression converged to C ≈ 1.04, the same as the grid search. The neural network is weakest:
+2.7k rows of mostly categorical data is too little for it to beat simpler models.
+**Conclusion:** the ~0.70 ceiling comes from the information in the data, not the algorithm or tuning.
+Logistic Regression stays champion. Revisit XGBoost/LightGBM when richer features or more data arrive —
+the benchmark script re-runs in a few minutes, and the explanation method already works for any model.
 
 ### 5. Feature set for the model
 Condition **flags** (HAS_DIABETES, …) are used instead of NUM_CONDITIONS / NUM_BRIEF_CONDITIONS: the counts

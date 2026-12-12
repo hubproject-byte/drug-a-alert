@@ -223,6 +223,7 @@ Full details: `reports/model_report.md` (auto-generated, latest numbers) and
 | 5 | Condition **flags** as inputs, not the counts | Counts are sums of the flags (redundant); flags explain better; no accuracy loss |
 | 6 | Alert threshold **0.15**, set in params.yaml | Balances alert volume vs precision; a business decision, changeable without code |
 | 7 | Explanations = **what-if vs a typical patient** | Shows clinicians the top reasons in plain words; works for any model type |
+| 8 | **Benchmarked 6 model families with HyperOpt** (XGBoost, LightGBM, RF, MLP, GB, LR) | Best challenger (XGBoost) only +0.005 ROC-AUC over 25 splits — below the 0.01 margin and within noise; LR kept |
 
 **Results (holdout):** Logistic Regression ROC-AUC 0.681 (Gradient Boosting 0.675) → Logistic Regression
 chosen. Probabilities are well calibrated (avg 20.9% predicted vs 20.3% actual). At threshold 0.15, 90% of
@@ -248,6 +249,14 @@ one higher about 68% of the time (50% would be guessing). Not perfect — doctor
 in the data — but useful: when it fires, it is right about the patient being untreated 9 times in 10,
 compared with 8 in 10 if we alerted everyone, and it concentrates on the settings where treatment gaps are
 largest.
+
+**Did we try fancier models?** Yes — XGBoost, LightGBM, Random Forest and a neural network, each
+automatically tuned with HyperOpt (a smart search that tries 30 settings per model). On one test set
+XGBoost looked slightly better, but when we repeated the comparison on 25 different splits of the data its
+advantage shrank to half a point — no bigger than random variation. The neural network did worst (too little
+data for it). So the limit is what the data can tell us, not the algorithm: to do better we need richer
+information (e.g. symptom severity, the doctor's past prescribing), not a more complex model.
+Details: `reports/model_benchmark.md`.
 
 **What drives it.** Where the patient was diagnosed matters most: patients diagnosed in hospitals, ERs and
 labs are much less likely to get Drug A than those seen in a doctor's office or by telehealth. Age (older →

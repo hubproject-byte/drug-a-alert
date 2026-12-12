@@ -46,7 +46,8 @@ tests/                      unit tests
 docs/assumptions.md         every data/modelling decision, technical + plain language
 docs/adr/                   architecture decision records
 deliverables/               files submitted with the exercise
-reports/                    model report, metrics, figures (auto-generated)
+reports/                    model report, metrics, figures, benchmark (auto-generated)
+experiments/                one-off analyses (model benchmark) — not part of the product
 ```
 
 ## Design
@@ -61,6 +62,11 @@ Logistic Regression (champion) vs Gradient Boosting, trained on eligible patient
 ~20% of diagnoses. Holdout ROC-AUC ≈ 0.68, well calibrated; at the 0.15 alert threshold ~90% of alerts point at
 truly untreated patients (vs 80% baseline). See [`reports/model_report.md`](reports/model_report.md) and
 [`docs/adr/0002-model-selection.md`](docs/adr/0002-model-selection.md).
+
+A benchmark of 6 model families (XGBoost, LightGBM, Random Forest, neural network, …) tuned with HyperOpt
+found no meaningful gain over Logistic Regression (best: +0.005 ROC-AUC over 25 splits) —
+[`reports/model_benchmark.md`](reports/model_benchmark.md). Re-run it:
+`pip install -e ".[experiments]"` then `python experiments/model_benchmark.py` (~5 min).
 ## API & UI *(coming — Step 4)*
 ## Docker *(coming — Step 5)*
 ## Versioning & team practices *(coming — Steps 6–7)*

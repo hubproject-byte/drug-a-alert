@@ -85,17 +85,45 @@ def _preprocessor(p: Params, scale_numeric: bool) -> ColumnTransformer:
     ])
 
 
+# scikit-learn 1.10 renamed LogisticRegression's C to alpha (= 1 / C) and will
+# remove C in 1.14. params.yaml keeps the familiar C; these helpers translate so
+# the code works on both older and newer versions without warnings.
+LR_USES_ALPHA = "alpha" in LogisticRegression().get_params()
+
+
+def logistic_regression(C: float = 1.0, **kwargs) -> LogisticRegression:
+    """Version-independent LogisticRegression with regularisation given as C."""
+    if LR_USES_ALPHA:
+        return LogisticRegression(alpha=1.0 / C, **kwargs)
+    return LogisticRegression(C=C, **kwargs)
+
+
+def _lr_grid(C_values) -> dict:
+    if LR_USES_ALPHA:
+        return {"model__alpha": [1.0 / c for c in C_values]}
+    return {"model__C": list(C_values)}
+
+
+def _readable_params(params: dict) -> dict:
+    """Report LR regularisation as C on every scikit-learn version."""
+    out = {k.replace("model__", ""): v for k, v in params.items()}
+    if "alpha" in out and "learning_rate" not in out:   # LR alpha, not a GB setting
+        out["C"] = round(1.0 / out.pop("alpha"), 6)
+    return out
+
+
 def candidates(p: Params) -> dict[str, tuple[Pipeline, dict]]:
     lr = Pipeline([
         ("prep", _preprocessor(p, scale_numeric=True)),
-        ("model", LogisticRegression(max_iter=5000)),
+        ("model", logistic_regression(max_iter=5000)),
     ])
     gb = Pipeline([
         ("prep", _preprocessor(p, scale_numeric=False)),
         ("model", HistGradientBoostingClassifier(random_state=p.train.random_state)),
     ])
-    grid = lambda d: {f"model__{k}": v for k, v in d.items()}  # noqa: E731
-    return {LR: (lr, grid(p.train.logistic_regression)), GB: (gb, grid(p.train.gradient_boosting))}
+    gb_grid = {f"model__{k}": v for k, v in p.train.gradient_boosting.items()}
+    lr_grid = _lr_grid(p.train.logistic_regression["C"])
+    return {LR: (lr, lr_grid), GB: (gb, gb_grid)}
 
 
 def choose_champion(holdout_auc: dict[str, float], margin: float) -> str:
@@ -142,7 +170,7 @@ def train(table: pd.DataFrame, params: Params | None = None) -> TrainingResult:
         search.fit(X_tr, y_tr)
         i = search.best_index_
         cv_results[name] = {
-            "best_params": {k.replace("model__", ""): v for k, v in search.best_params_.items()},
+            "best_params": _readable_params(search.best_params_),
             "cv_roc_auc_mean": float(search.cv_results_["mean_test_score"][i]),
             "cv_roc_auc_std": float(search.cv_results_["std_test_score"][i]),
         }

@@ -19,6 +19,8 @@ dependencies = [
 
 [project.optional-dependencies]
 dev = ["pytest>=7"]
+# Only for experiments/model_benchmark.py — not needed to run the product
+experiments = ["xgboost>=2", "lightgbm>=4", "hyperopt>=0.2.7"]
 
 [tool.setuptools.packages.find]
 where = ["src"]

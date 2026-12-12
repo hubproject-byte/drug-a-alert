@@ -141,3 +141,18 @@ def test_threshold_table_arithmetic():
 def test_classification_metrics_perfect_model():
     m = classification_metrics(np.array([0, 0, 1, 1]), np.array([0.1, 0.2, 0.8, 0.9]))
     assert m["roc_auc"] == 1.0 and m["treated_rate"] == 0.5
+
+
+def test_logistic_regression_works_on_old_and_new_sklearn():
+    """scikit-learn >= 1.10 uses alpha (= 1/C); older versions use C. Same model either way."""
+    import warnings
+
+    from drug_a_alert.models.train import LR_USES_ALPHA, _readable_params, logistic_regression
+
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")          # no deprecation warnings allowed
+        lr = logistic_regression(C=0.5)
+    params = lr.get_params()
+    assert (params["alpha"] == 2.0) if LR_USES_ALPHA else (params["C"] == 0.5)
+    key = "model__alpha" if LR_USES_ALPHA else "model__C"
+    assert _readable_params({key: 2.0 if LR_USES_ALPHA else 0.5}) == {"C": 0.5}
