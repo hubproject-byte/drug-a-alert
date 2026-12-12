@@ -9,7 +9,8 @@ Each stage reads its inputs from disk and writes its outputs to disk, so:
 Usage:
     python -m drug_a_alert.pipeline clean      # stage 1: raw -> data/interim/*.parquet
     python -m drug_a_alert.pipeline features   # stage 2: interim -> model_table
-    python -m drug_a_alert.pipeline all        # both, in order
+    python -m drug_a_alert.pipeline train      # stage 3: model_table -> model + report
+    python -m drug_a_alert.pipeline all        # all stages, in order
 """
 import argparse
 import logging
@@ -22,6 +23,9 @@ from drug_a_alert.data.clean import clean_all
 from drug_a_alert.data.sources import ExcelSource, RawTables
 from drug_a_alert.features.build_model_table import build_model_table
 from drug_a_alert.io import read_table, write_table
+from drug_a_alert.models.evaluate import feature_importance, save_figures
+from drug_a_alert.models.report import write_metrics, write_report
+from drug_a_alert.models.train import MODEL_NAMES, to_xy, train
 
 logger = logging.getLogger("drug_a_alert.pipeline")
 
@@ -32,6 +36,8 @@ INTERIM = {
 }
 MODEL_TABLE = config.PROCESSED_DIR / "model_table.parquet"
 MODEL_TABLE_CSV = config.DELIVERABLES_DIR / "model_table.csv"
+MODEL_PATH = config.MODELS_DIR / "alert_model.joblib"
+MODEL_METADATA = config.MODELS_DIR / "metadata.json"
 
 
 @contextmanager
@@ -69,7 +75,39 @@ def stage_features() -> None:
         )
 
 
-STAGES = {"clean": [stage_clean], "features": [stage_features], "all": [stage_clean, stage_features]}
+def stage_train() -> None:
+    """Stage 3: train + select model, evaluate on holdout, save model and report."""
+    import json
+
+    from drug_a_alert.config import load_params
+
+    with _timed("train"):
+        table = read_table(MODEL_TABLE, "features")
+        result = train(table)
+
+        # Importance is measured on the holdout with the champion fitted on the training period
+        p = load_params()
+        holdout_rows = table[table["PATIENT_ID"].isin(result.holdout_frame["PATIENT_ID"])]
+        holdout_rows = holdout_rows.set_index("PATIENT_ID").loc[result.holdout_frame["PATIENT_ID"]].reset_index()
+        X_te, y_te = to_xy(holdout_rows, p)
+        importance = feature_importance(result.holdout_models[result.champion], X_te, y_te,
+                                        random_state=p.train.random_state)
+
+        result.model.save(MODEL_PATH)
+        MODEL_METADATA.write_text(json.dumps(result.model.metadata, indent=2, default=str))
+        write_metrics(result, importance, config.REPORTS_DIR / "metrics.json")
+        save_figures(result, importance, config.REPORTS_DIR / "figures", MODEL_NAMES)
+        write_report(result, importance, config.REPORTS_DIR / "model_report.md")
+        logger.info("model %s saved; report at %s", result.model.version,
+                    config.REPORTS_DIR / "model_report.md")
+
+
+STAGES = {
+    "clean": [stage_clean],
+    "features": [stage_features],
+    "train": [stage_train],
+    "all": [stage_clean, stage_features, stage_train],
+}
 
 
 def main(argv=None) -> int:

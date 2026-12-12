@@ -1,0 +1,153 @@
+{
+  "holdout": [
+    {
+      "model": "Logistic Regression",
+      "cv_roc_auc": 0.7070494311981308,
+      "holdout_roc_auc": 0.6814840499306518,
+      "holdout_pr_auc": 0.3224337081821583,
+      "holdout_brier": 0.1545418237399646,
+      "best_params": {
+        "C": 1.04441
+      },
+      "seconds": 4.0,
+      "diff_vs_lr": 0.0,
+      "diff_ci95": [
+        0.0,
+        0.0
+      ]
+    },
+    {
+      "model": "Gradient Boosting (sklearn)",
+      "cv_roc_auc": 0.7101041496042253,
+      "holdout_roc_auc": 0.6777161349976885,
+      "holdout_pr_auc": 0.32573239551098704,
+      "holdout_brier": 0.1545812348717845,
+      "best_params": {
+        "l2_regularization": 0.00558,
+        "learning_rate": 0.04132,
+        "max_depth": 3,
+        "max_iter": 425,
+        "min_samples_leaf": 30
+      },
+      "seconds": 47.9,
+      "diff_vs_lr": -0.0037679149329633566,
+      "diff_ci95": [
+        -0.031235864730906334,
+        0.02264754131038906
+      ]
+    },
+    {
+      "model": "XGBoost",
+      "cv_roc_auc": 0.7169869956569432,
+      "holdout_roc_auc": 0.6834026814609339,
+      "holdout_pr_auc": 0.3133031643080262,
+      "holdout_brier": 0.15579847991466522,
+      "best_params": {
+        "colsample_bytree": 0.55331,
+        "learning_rate": 0.02352,
+        "max_depth": 4,
+        "min_child_weight": 1.23989,
+        "n_estimators": 475,
+        "reg_lambda": 0.14601,
+        "subsample": 0.66531
+      },
+      "seconds": 78.7,
+      "diff_vs_lr": 0.0019186315302820445,
+      "diff_ci95": [
+        -0.026052499519215743,
+        0.027933193776463267
+      ]
+    },
+    {
+      "model": "LightGBM",
+      "cv_roc_auc": 0.7120219358361712,
+      "holdout_roc_auc": 0.6935043920480813,
+      "holdout_pr_auc": 0.3305948739215112,
+      "holdout_brier": 0.15144039804809103,
+      "best_params": {
+        "colsample_bytree": 0.79554,
+        "learning_rate": 0.02321,
+        "min_child_samples": 20,
+        "n_estimators": 500,
+        "num_leaves": 4,
+        "reg_lambda": 4.19688,
+        "subsample": 0.69298,
+        "subsample_freq": 1
+      },
+      "seconds": 13.7,
+      "diff_vs_lr": 0.012020342117429528,
+      "diff_ci95": [
+        -0.015013664685890105,
+        0.039026099840437464
+      ]
+    },
+    {
+      "model": "Random Forest",
+      "cv_roc_auc": 0.7093247082703106,
+      "holdout_roc_auc": 0.6916551086454,
+      "holdout_pr_auc": 0.3306319909258341,
+      "holdout_brier": 0.15106293668169193,
+      "best_params": {
+        "max_depth": 10,
+        "max_features": 0.48816,
+        "min_samples_leaf": 5,
+        "n_estimators": 300
+      },
+      "seconds": 86.3,
+      "diff_vs_lr": 0.010171058714748216,
+      "diff_ci95": [
+        -0.022393447762018813,
+        0.04232772300409357
+      ]
+    },
+    {
+      "model": "Neural Network (MLP)",
+      "cv_roc_auc": 0.683445199660546,
+      "holdout_roc_auc": 0.6472723069810449,
+      "holdout_pr_auc": 0.29912900829801975,
+      "holdout_brier": 0.1600385745244384,
+      "best_params": {
+        "alpha": 0.22222,
+        "layers": 1,
+        "lr": 0.00986,
+        "units": 48
+      },
+      "seconds": 12.3,
+      "diff_vs_lr": -0.03421174294960694,
+      "diff_ci95": [
+        -0.07771297915119968,
+        0.010726345980894243
+      ]
+    }
+  ],
+  "repeated_cv": [
+    {
+      "model": "Logistic Regression",
+      "mean_auc": 0.7056104758605878,
+      "std_auc": 0.023995540218935792,
+      "mean_diff_vs_lr": 0.0,
+      "wins_vs_lr": 0
+    },
+    {
+      "model": "LightGBM",
+      "mean_auc": 0.7101963933595088,
+      "std_auc": 0.023277431196478994,
+      "mean_diff_vs_lr": 0.0045859174989211745,
+      "wins_vs_lr": 12
+    },
+    {
+      "model": "Random Forest",
+      "mean_auc": 0.7004197465405241,
+      "std_auc": 0.019947221456400092,
+      "mean_diff_vs_lr": -0.005190729320063694,
+      "wins_vs_lr": 10
+    },
+    {
+      "model": "XGBoost",
+      "mean_auc": 0.7092261494013767,
+      "std_auc": 0.023534399401251592,
+      "mean_diff_vs_lr": 0.0036156735407890128,
+      "wins_vs_lr": 14
+    }
+  ]
+}

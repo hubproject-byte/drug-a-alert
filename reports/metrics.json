@@ -1,0 +1,146 @@
+{
+  "model_version": "202612121556-logistic_regression-63f94630",
+  "champion": "logistic_regression",
+  "split": {
+    "population": "eligible",
+    "n_patients": 2701,
+    "cutoff_date": "2022-06-25",
+    "n_train": 2184,
+    "n_holdout": 517,
+    "train_treated_rate": 0.20192307692307693,
+    "holdout_treated_rate": 0.20309477756286268
+  },
+  "cv": {
+    "logistic_regression": {
+      "best_params": {
+        "C": 1.0
+      },
+      "cv_roc_auc_mean": 0.7069703432609113,
+      "cv_roc_auc_std": 0.032281701583633846
+    },
+    "gradient_boosting": {
+      "best_params": {
+        "learning_rate": 0.1,
+        "max_depth": 2,
+        "max_iter": 200
+      },
+      "cv_roc_auc_mean": 0.7107830312379217,
+      "cv_roc_auc_std": 0.03269053832062943
+    }
+  },
+  "holdout": {
+    "logistic_regression": {
+      "n": 517,
+      "treated_rate": 0.20309477756286268,
+      "roc_auc": 0.6812297734627832,
+      "pr_auc": 0.3221115044463668,
+      "brier": 0.15451947630982807,
+      "log_loss": 0.478124739751635,
+      "mean_predicted": 0.20903258973993152
+    },
+    "gradient_boosting": {
+      "n": 517,
+      "treated_rate": 0.20309477756286268,
+      "roc_auc": 0.6751271382339344,
+      "pr_auc": 0.3176011297701224,
+      "brier": 0.15407952273817876,
+      "log_loss": 0.48198672638020423,
+      "mean_predicted": 0.20883505250333614
+    }
+  },
+  "alert_at_threshold": {
+    "threshold": 0.15,
+    "alerts": 221,
+    "alert_rate": 0.4274661508704062,
+    "alert_precision": 0.8959276018099548,
+    "untreated_coverage": 0.48058252427184467,
+    "treated_alerted": 23
+  },
+  "feature_importance": [
+    {
+      "feature": "LOCATION_TYPE",
+      "auc_drop_mean": 0.0779,
+      "auc_drop_std": 0.0245
+    },
+    {
+      "feature": "PATIENT_AGE",
+      "auc_drop_mean": 0.0271,
+      "auc_drop_std": 0.0134
+    },
+    {
+      "feature": "PHYSICIAN_STATE",
+      "auc_drop_mean": 0.0145,
+      "auc_drop_std": 0.0143
+    },
+    {
+      "feature": "PHYSICIAN_TYPE",
+      "auc_drop_mean": 0.0134,
+      "auc_drop_std": 0.009
+    },
+    {
+      "feature": "HAS_OBESITY",
+      "auc_drop_mean": 0.007,
+      "auc_drop_std": 0.0029
+    },
+    {
+      "feature": "DAYS_SYMPTOM_TO_DX",
+      "auc_drop_mean": 0.0058,
+      "auc_drop_std": 0.0033
+    },
+    {
+      "feature": "HAS_IMMUNOCOMPROMISED",
+      "auc_drop_mean": 0.0025,
+      "auc_drop_std": 0.0042
+    },
+    {
+      "feature": "HAS_MENTAL_HEALTH_DISORDERS",
+      "auc_drop_mean": 0.002,
+      "auc_drop_std": 0.0031
+    },
+    {
+      "feature": "HAS_DIABETES",
+      "auc_drop_mean": 0.0018,
+      "auc_drop_std": 0.0017
+    },
+    {
+      "feature": "PATIENT_GENDER",
+      "auc_drop_mean": 0.0012,
+      "auc_drop_std": 0.0017
+    },
+    {
+      "feature": "CONTRAINDICATION_LEVEL",
+      "auc_drop_mean": 0.0009,
+      "auc_drop_std": 0.0031
+    },
+    {
+      "feature": "NUM_SYMPTOMS",
+      "auc_drop_mean": 0.0005,
+      "auc_drop_std": 0.001
+    },
+    {
+      "feature": "NUM_VISITS_PRIOR_YEAR",
+      "auc_drop_mean": 0.0003,
+      "auc_drop_std": 0.0006
+    },
+    {
+      "feature": "HAS_DIFFICULTY_BREATHING",
+      "auc_drop_mean": -0.0006,
+      "auc_drop_std": 0.0012
+    },
+    {
+      "feature": "HAS_HEART_DISEASE",
+      "auc_drop_mean": -0.0007,
+      "auc_drop_std": 0.0022
+    },
+    {
+      "feature": "HAS_HYPERTENSION",
+      "auc_drop_mean": -0.001,
+      "auc_drop_std": 0.0041
+    },
+    {
+      "feature": "INSURANCE_TYPE",
+      "auc_drop_mean": -0.0013,
+      "auc_drop_std": 0.0034
+    }
+  ]
+}

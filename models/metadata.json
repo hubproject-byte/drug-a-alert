@@ -1,0 +1,82 @@
+{
+  "model_version": "202612121556-logistic_regression-63f94630",
+  "model_type": "Logistic Regression",
+  "trained_at": "2026-12-12T15:56:46+00:00",
+  "git_commit": "5f49b68",
+  "training_data_sha256": "63f94630f79fb441c92d7a5bc7b04609884e455d01c483bc8cfa8c31060825f7",
+  "sklearn_version": "1.10.0",
+  "alert_threshold": 0.15,
+  "cv_folds": 5,
+  "champion_margin": 0.01,
+  "split": {
+    "population": "eligible",
+    "n_patients": 2701,
+    "cutoff_date": "2022-06-25",
+    "n_train": 2184,
+    "n_holdout": 517,
+    "train_treated_rate": 0.20192307692307693,
+    "holdout_treated_rate": 0.20309477756286268
+  },
+  "cv": {
+    "logistic_regression": {
+      "best_params": {
+        "C": 1.0
+      },
+      "cv_roc_auc_mean": 0.7069703432609113,
+      "cv_roc_auc_std": 0.032281701583633846
+    },
+    "gradient_boosting": {
+      "best_params": {
+        "learning_rate": 0.1,
+        "max_depth": 2,
+        "max_iter": 200
+      },
+      "cv_roc_auc_mean": 0.7107830312379217,
+      "cv_roc_auc_std": 0.03269053832062943
+    }
+  },
+  "holdout_metrics": {
+    "logistic_regression": {
+      "n": 517,
+      "treated_rate": 0.20309477756286268,
+      "roc_auc": 0.6812297734627832,
+      "pr_auc": 0.3221115044463668,
+      "brier": 0.15451947630982807,
+      "log_loss": 0.478124739751635,
+      "mean_predicted": 0.20903258973993152
+    },
+    "gradient_boosting": {
+      "n": 517,
+      "treated_rate": 0.20309477756286268,
+      "roc_auc": 0.6751271382339344,
+      "pr_auc": 0.3176011297701224,
+      "brier": 0.15407952273817876,
+      "log_loss": 0.48198672638020423,
+      "mean_predicted": 0.20883505250333614
+    }
+  },
+  "features": {
+    "categorical": [
+      "PATIENT_GENDER",
+      "PHYSICIAN_TYPE",
+      "PHYSICIAN_STATE",
+      "LOCATION_TYPE",
+      "INSURANCE_TYPE"
+    ],
+    "numeric": [
+      "PATIENT_AGE",
+      "HAS_DIABETES",
+      "HAS_HEART_DISEASE",
+      "HAS_IMMUNOCOMPROMISED",
+      "HAS_OBESITY",
+      "HAS_HYPERTENSION",
+      "HAS_MENTAL_HEALTH_DISORDERS",
+      "NUM_SYMPTOMS",
+      "DAYS_SYMPTOM_TO_DX",
+      "HAS_DIFFICULTY_BREATHING",
+      "CONTRAINDICATION_LEVEL",
+      "NUM_VISITS_PRIOR_YEAR"
+    ]
+  },
+  "target_positive_rate": 0.20214735283228433
+}

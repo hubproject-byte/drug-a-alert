@@ -21,6 +21,8 @@ RAW_DATA_PATH = PROJECT_ROOT / "data" / "raw" / "CaseStudy_Exercise.xlsx"
 INTERIM_DIR = PROJECT_ROOT / "data" / "interim"      # cleaned tables (stage 1 output)
 PROCESSED_DIR = PROJECT_ROOT / "data" / "processed"  # model_table (stage 2 output)
 DELIVERABLES_DIR = PROJECT_ROOT / "deliverables"     # committed outputs, e.g. model_table.csv
+MODELS_DIR = PROJECT_ROOT / "models"                 # trained model artifacts (stage 3 output)
+REPORTS_DIR = PROJECT_ROOT / "reports"               # metrics, figures, model report
 
 # --------------------------------------------------------------------------- #
 # Data contract (from the Data Dictionary sheet)
@@ -57,9 +59,34 @@ class FeatureParams:
 
 
 @dataclass(frozen=True)
+class TrainParams:
+    population: str = "eligible"
+    categorical_features: tuple[str, ...] = ()
+    numeric_features: tuple[str, ...] = ()
+    min_category_count: int = 30
+    holdout_fraction: float = 0.2
+    cv_folds: int = 5
+    random_state: int = 42
+    champion_margin: float = 0.01
+    logistic_regression: dict = field(default_factory=dict)
+    gradient_boosting: dict = field(default_factory=dict)
+
+    @property
+    def feature_columns(self) -> list[str]:
+        return [*self.categorical_features, *self.numeric_features]
+
+
+@dataclass(frozen=True)
+class AlertParams:
+    threshold: float = 0.15
+
+
+@dataclass(frozen=True)
 class Params:
     eligibility: EligibilityParams
     features: FeatureParams
+    train: TrainParams = field(default_factory=TrainParams)
+    alert: AlertParams = field(default_factory=AlertParams)
 
 
 @lru_cache
@@ -76,8 +103,21 @@ def load_params(path: Path = PARAMS_PATH) -> Params:
             symptom_lookback_days=feats["symptom_lookback_days"],
             visit_lookback_days=feats["visit_lookback_days"],
         ),
+        train=_train_params(raw.get("train", {})),
+        alert=AlertParams(**raw.get("alert", {})),
     )
+    if params.train.population not in {"eligible", "all"}:
+        raise ValueError("train.population must be 'eligible' or 'all'")
+    if not 0 < params.alert.threshold < 1:
+        raise ValueError("alert.threshold must be between 0 and 1")
     unknown = set(params.features.brief_conditions) - set(params.features.risk_conditions)
     if unknown:
         raise ValueError(f"brief_conditions not in risk_conditions: {unknown}")
     return params
+
+
+def _train_params(raw: dict) -> TrainParams:
+    raw = dict(raw)
+    for key in ("categorical_features", "numeric_features"):
+        raw[key] = tuple(raw.get(key, ()))
+    return TrainParams(**raw)
