@@ -18,3 +18,39 @@ A running log of every judgment call. Add to it as each step is built.
 Validation checks run every time (fail loudly if broken): valid `TXN_TYPE` / `INSURANCE_TYPE` values,
 no transactions for unknown patients or physicians, no future dates.
 All checks pass on the provided data.
+
+### Step 1 in plain language (with examples)
+
+**1. Mixed letter case.**
+The same thing was written in different ways — coughing appears as both `COUGH` and `cough`,
+Drug A as both `DRUG A` and `drug a`. To a computer these are different values, so it would count
+"COUGH" patients and "cough" patients separately. We convert all text to capitals, which shrinks
+53 different spellings down to the 25 real items:
+7 conditions (e.g. diabetes, obesity), 14 symptoms (e.g. fever, cough),
+3 contraindication levels (low, medium, high), and Drug A.
+
+**2. Duplicate rows.**
+Some events were recorded twice — e.g. the same patient with "diabetes" on the same date, same
+doctor, same place, in two identical rows. 152 rows were exact copies, and 81 more became copies
+once capitalization was fixed (`diabetes` vs `DIABETES`). Duplicates would make a patient look like
+they have more conditions or symptoms than they really do, so we keep one copy of each.
+
+**3. Missing locations.**
+Each event should say where it happened (office, hospital, ER…). About 15,800 rows were blank and
+about 6,900 said "UNASSIGNED". Both really mean "we don't know", so both are labeled `UNKNOWN` —
+one clear category for the model instead of blanks.
+
+**4. Rows with no doctor.**
+About 9,600 events (mostly lab tests) have no doctor ID. We keep them, because they still record
+real medical facts such as "this patient has obesity". Deleting them would throw that information away.
+
+**5. Validation checks.**
+After cleaning, the pipeline automatically checks that:
+- every event type is one of the 4 allowed (conditions, symptoms, contraindications, treatments);
+- every insurance type is one of the 5 allowed;
+- every patient ID in the events exists in the patient table;
+- every doctor ID exists in the doctor table;
+- no event is dated in the future.
+
+If any check fails, the pipeline stops with an error instead of quietly training a model on bad
+data. On the provided workbook, all checks pass.
