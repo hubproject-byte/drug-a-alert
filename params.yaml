@@ -27,3 +27,48 @@ features:
     HIGH_CONTRAINDICATION: 3
   symptom_lookback_days: 14   # symptoms in the 14 days up to diagnosis = current episode
   visit_lookback_days: 365    # healthcare engagement over the prior year
+
+train:
+  # Train and evaluate only on patients the alert can fire for (IS_ELIGIBLE = 1).
+  # Including ineligible patients (e.g. under-12s, never treated) inflates scores
+  # without helping the real decision.
+  population: eligible
+  categorical_features:
+    - PATIENT_GENDER
+    - PHYSICIAN_TYPE
+    - PHYSICIAN_STATE
+    - LOCATION_TYPE
+    - INSURANCE_TYPE
+  # Condition flags are used instead of NUM_CONDITIONS / NUM_BRIEF_CONDITIONS:
+  # the counts are exact sums of the flags (redundant) and flags explain better.
+  numeric_features:
+    - PATIENT_AGE
+    - HAS_DIABETES
+    - HAS_HEART_DISEASE
+    - HAS_IMMUNOCOMPROMISED
+    - HAS_OBESITY
+    - HAS_HYPERTENSION
+    - HAS_MENTAL_HEALTH_DISORDERS
+    - NUM_SYMPTOMS
+    - DAYS_SYMPTOM_TO_DX
+    - HAS_DIFFICULTY_BREATHING
+    - CONTRAINDICATION_LEVEL
+    - NUM_VISITS_PRIOR_YEAR
+  min_category_count: 30        # rarer categories are grouped as "infrequent"
+  holdout_fraction: 0.2         # latest 20% of diagnoses held out (time-based test)
+  cv_folds: 5
+  random_state: 42
+  # Champion rule: prefer the simpler, explainable model unless the challenger
+  # beats it on holdout ROC-AUC by more than this margin.
+  champion_margin: 0.01
+  logistic_regression:
+    C: [0.01, 0.1, 1.0, 10.0]
+  gradient_boosting:
+    max_depth: [2, 3]
+    learning_rate: [0.03, 0.1]
+    max_iter: [200]
+
+alert:
+  # Alert when an ELIGIBLE patient's predicted likelihood of treatment is below this.
+  # Chosen from the threshold trade-off table in reports/model_report.md.
+  threshold: 0.15

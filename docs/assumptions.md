@@ -208,3 +208,50 @@ into six groups — the number comes from covering those reasons, not from addin
 
 **Not used as model inputs:** PATIENT_ID (identifier), DISEASEX_DT (anchor date used to build features).
 IS_ELIGIBLE / IS_HIGH_RISK are primarily used to decide who can be alerted (see Step 3).
+
+## Step 3 – Model
+
+Full details: `reports/model_report.md` (auto-generated, latest numbers) and
+`docs/adr/0002-model-selection.md` (why each choice was made).
+
+| # | Decision | Why |
+|---|---|---|
+| 1 | Train and evaluate on **eligible patients only** (2,701) | The alert only fires for them; including under-12s (never treated) inflates scores (0.755 vs 0.70 ROC-AUC) without helping |
+| 2 | **Time-based test**: latest ~20% of diagnoses held out | Mimics production — learn from the past, predict the future |
+| 3 | Compare **Logistic Regression** and **Gradient Boosting** | Simple + explainable vs flexible; standard pair for tabular data |
+| 4 | **Simplicity wins ties** (challenger must win by > 0.01 ROC-AUC) | Rule fixed before testing; explainability matters in healthcare |
+| 5 | Condition **flags** as inputs, not the counts | Counts are sums of the flags (redundant); flags explain better; no accuracy loss |
+| 6 | Alert threshold **0.15**, set in params.yaml | Balances alert volume vs precision; a business decision, changeable without code |
+| 7 | Explanations = **what-if vs a typical patient** | Shows clinicians the top reasons in plain words; works for any model type |
+
+**Results (holdout):** Logistic Regression ROC-AUC 0.681 (Gradient Boosting 0.675) → Logistic Regression
+chosen. Probabilities are well calibrated (avg 20.9% predicted vs 20.3% actual). At threshold 0.15, 90% of
+alerts point at truly untreated patients (vs 80% baseline) and the alerts reach about half of untreated
+eligible patients. Strongest drivers: place of diagnosis, age, physician state and specialty.
+
+### Step 3 in plain language
+
+**What the model does.** For every eligible patient, at the moment of diagnosis, it estimates the chance
+(0–100%) that the doctor will prescribe Drug A. If that chance is below 15%, the alert fires.
+
+**How we built it.** We showed the model the "summary cards" of patients diagnosed up to 25 June 2022 and
+whether each got Drug A. It learned which patterns go with treatment. Then we tested it on patients
+diagnosed *after* 25 June, which it had never seen — like a final exam with new questions.
+
+**Why this model.** We tried a simple model (logistic regression — essentially a weighted checklist) and a
+complex one (gradient boosting — hundreds of small decision trees). They scored the same. We chose the
+simple one because a doctor can be told exactly *why* a patient was flagged, it's easy to audit, and its
+percentages can be trusted.
+
+**How good is it.** If you picked a treated and an untreated patient at random, the model ranks the treated
+one higher about 68% of the time (50% would be guessing). Not perfect — doctors decide based on things not
+in the data — but useful: when it fires, it is right about the patient being untreated 9 times in 10,
+compared with 8 in 10 if we alerted everyone, and it concentrates on the settings where treatment gaps are
+largest.
+
+**What drives it.** Where the patient was diagnosed matters most: patients diagnosed in hospitals, ERs and
+labs are much less likely to get Drug A than those seen in a doctor's office or by telehealth. Age (older →
+more likely treated), the doctor's state and specialty (ER doctors treat less than family doctors) follow.
+
+**Example alert explanation.** *"Likelihood of treatment 10%. Lowers it: diagnosed in the emergency room
+(−12 points), not immunocompromised (−2 points)."*

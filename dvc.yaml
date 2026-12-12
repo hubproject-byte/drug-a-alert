@@ -28,3 +28,23 @@ stages:
       - data/processed/model_table.parquet
       - deliverables/model_table.csv:
           cache: false   # small deliverable, kept in Git for reviewers
+
+  train:
+    cmd: python -m drug_a_alert.pipeline train
+    deps:
+      - data/processed/model_table.parquet
+      - src/drug_a_alert/models
+    params:
+      - train
+      - alert
+    outs:
+      - models/alert_model.joblib
+      - models/metadata.json:
+          cache: false
+      - reports/figures:
+          cache: false
+      - reports/model_report.md:
+          cache: false
+    metrics:
+      - reports/metrics.json:
+          cache: false

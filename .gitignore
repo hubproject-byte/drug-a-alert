@@ -6,6 +6,6 @@ venv/
 .ipynb_checkpoints/
 data/interim/
 data/processed/
-models/
+models/*.joblib
 *.egg-info/
 .env
