@@ -1,0 +1,30 @@
+# Data pipeline definition for DVC (https://dvc.org).
+#
+# `dvc repro` runs only the stages whose inputs changed:
+#   - edit clean.py           -> re-runs clean + features
+#   - edit a feature in params.yaml (features.*) -> re-runs features only
+#   - nothing changed         -> runs nothing
+# `dvc push` stores the outputs (data + later, models) in remote storage (S3/GCS/Azure),
+# while Git stores only small pointer files. Code, data and models stay versioned together.
+
+stages:
+  clean:
+    cmd: python -m drug_a_alert.pipeline clean
+    deps:
+      - data/raw/CaseStudy_Exercise.xlsx
+      - src/drug_a_alert/data
+    outs:
+      - data/interim
+
+  features:
+    cmd: python -m drug_a_alert.pipeline features
+    deps:
+      - data/interim
+      - src/drug_a_alert/features
+    params:
+      - features
+      - eligibility
+    outs:
+      - data/processed/model_table.parquet
+      - deliverables/model_table.csv:
+          cache: false   # small deliverable, kept in Git for reviewers

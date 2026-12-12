@@ -1,18 +1,15 @@
 """Step 1: data cleaning.
 
 Each function cleans one table and is pure (DataFrame in -> DataFrame out), so it
-can be unit-tested in isolation. `run()` wires them together, writes the cleaned
-tables to data/processed/ and prints a short cleaning report.
-
-Run with:  python -m drug_a_alert.data.clean
+can be unit-tested in isolation and reused unchanged in batch and real-time code.
+File reading/writing lives in drug_a_alert.pipeline, not here.
 """
 import logging
-import re
 
 import pandas as pd
 
 from drug_a_alert import config
-from drug_a_alert.data.load import load_raw_tables
+from drug_a_alert.data.sources import RawTables
 
 logger = logging.getLogger(__name__)
 
@@ -38,7 +35,8 @@ def clean_fact_txn(df: pd.DataFrame) -> pd.DataFrame:
 
     Decisions (also recorded in docs/assumptions.md):
     - Text columns are upper-cased so the same value is spelled one way.
-    - TXN_DT is parsed to a date; unparseable dates are dropped.
+    - TXN_DT is parsed strictly as YYYY-MM-DD (Data Dictionary format);
+      anything else is dropped and logged.
     - Missing TXN_LOCATION_TYPE and the source value 'UNASSIGNED' both become
       'UNKNOWN' (they carry the same information).
     - PHYSICIAN_ID is kept nullable: about 8% of rows (mostly lab events) have
@@ -52,7 +50,7 @@ def clean_fact_txn(df: pd.DataFrame) -> pd.DataFrame:
     for col in ["TXN_LOCATION_TYPE", "INSURANCE_TYPE", "TXN_TYPE", "TXN_DESC"]:
         df[col] = standardize_text(df[col])
 
-    df["TXN_DT"] = pd.to_datetime(df["TXN_DT"], errors="coerce")
+    df["TXN_DT"] = pd.to_datetime(df["TXN_DT"], format="%Y-%m-%d", errors="coerce")
     bad_dates = df["TXN_DT"].isna().sum()
     if bad_dates:
         logger.warning("Dropping %d rows with unparseable TXN_DT", bad_dates)
@@ -131,46 +129,20 @@ def validate(fact: pd.DataFrame, patients: pd.DataFrame, physicians: pd.DataFram
 
 
 # --------------------------------------------------------------------------- #
-# Entry point
+# Orchestration (pure: no file I/O — the pipeline module handles reading/writing)
 # --------------------------------------------------------------------------- #
-def run() -> dict[str, pd.DataFrame]:
-    """Load, clean, validate and save all three tables."""
-    raw = load_raw_tables()
-
-    fact = clean_fact_txn(raw[config.SHEET_FACT_TXN])
-    patients = clean_dim_patient(raw[config.SHEET_DIM_PATIENT])
-    physicians = clean_dim_physician(raw[config.SHEET_DIM_PHYSICIAN])
+def clean_all(raw: RawTables) -> RawTables:
+    """Clean and validate all three tables. Raises ValueError if validation fails."""
+    fact = clean_fact_txn(raw.fact_txn)
+    patients = clean_dim_patient(raw.dim_patient)
+    physicians = clean_dim_physician(raw.dim_physician)
 
     problems = validate(fact, patients, physicians)
     if problems:
         raise ValueError("Data validation failed:\n- " + "\n- ".join(problems))
 
-    config.PROCESSED_DIR.mkdir(parents=True, exist_ok=True)
-    fact.to_csv(config.PROCESSED_DIR / "fact_txn_clean.csv", index=False)
-    patients.to_csv(config.PROCESSED_DIR / "dim_patient_clean.csv", index=False)
-    physicians.to_csv(config.PROCESSED_DIR / "dim_physician_clean.csv", index=False)
-
-    _print_report(raw, fact, patients, physicians)
-    return {"fact_txn": fact, "dim_patient": patients, "dim_physician": physicians}
-
-
-def _print_report(raw, fact, patients, physicians) -> None:
-    raw_fact = raw[config.SHEET_FACT_TXN]
-    print("\n=== Cleaning report ===")
-    print(f"fact_txn rows:        {len(raw_fact):>7,} -> {len(fact):>7,} "
-          f"({len(raw_fact) - len(fact)} duplicates removed)")
-    print(f"distinct TXN_DESC:    {raw_fact['TXN_DESC'].nunique():>7} -> {fact['TXN_DESC'].nunique():>7} "
-          "(after fixing letter case)")
-    print(f"patients:             {len(patients):>7,}")
-    print(f"physicians:           {len(physicians):>7,}")
-    print(f"rows w/o physician:   {fact['PHYSICIAN_ID'].isna().sum():>7,}")
-    print(f"date range:           {fact['TXN_DT'].min():%Y-%m-%d} to {fact['TXN_DT'].max():%Y-%m-%d}")
-    print("\nTXN_DESC values by TXN_TYPE:")
-    for t, grp in fact.groupby("TXN_TYPE"):
-        print(f"  {t}: {sorted(grp['TXN_DESC'].unique())}")
-    print(f"\nSaved cleaned tables to {config.PROCESSED_DIR}")
-
-
-if __name__ == "__main__":
-    logging.basicConfig(level=logging.INFO, format="%(levelname)s %(name)s: %(message)s")
-    run()
+    logger.info(
+        "clean: fact_txn %d -> %d rows (%d duplicates removed), %d patients, %d physicians",
+        len(raw.fact_txn), len(fact), len(raw.fact_txn) - len(fact), len(patients), len(physicians),
+    )
+    return RawTables(fact_txn=fact, dim_patient=patients, dim_physician=physicians)

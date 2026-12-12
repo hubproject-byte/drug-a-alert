@@ -1,0 +1,29 @@
+# Business rules and pipeline parameters.
+# Changing a rule here (not in code) is reviewable in a PR, tracked in Git,
+# and — with DVC — automatically re-runs only the stages that depend on it.
+
+eligibility:
+  min_age: 12          # "over the age of 12" interpreted as >= 12
+  high_risk_age: 65
+
+features:
+  # The 6 high-risk conditions present in the data (Data Dictionary definition)
+  risk_conditions:
+    - DIABETES
+    - HEART_DISEASE
+    - IMMUNOCOMPROMISED
+    - OBESITY
+    - HYPERTENSION
+    - MENTAL_HEALTH_DISORDERS
+  # Subset explicitly named in the brief's high-risk list
+  brief_conditions:
+    - DIABETES
+    - HEART_DISEASE
+    - IMMUNOCOMPROMISED
+    - OBESITY
+  contraindication_levels:
+    LOW_CONTRAINDICATION: 1
+    MEDIUM_CONTRAINDICATION: 2
+    HIGH_CONTRAINDICATION: 3
+  symptom_lookback_days: 14   # symptoms in the 14 days up to diagnosis = current episode
+  visit_lookback_days: 365    # healthcare engagement over the prior year

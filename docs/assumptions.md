@@ -54,3 +54,157 @@ After cleaning, the pipeline automatically checks that:
 
 If any check fails, the pipeline stops with an error instead of quietly training a model on bad
 data. On the provided workbook, all checks pass.
+
+## Step 2 – Building model_table
+
+### Why a model_table?
+- **Shape.** Raw `fact_txn` has ~115k event rows — a different number per patient, spread over years.
+  A classification model needs **one row per patient, the same columns for everyone, and one answer
+  column (TARGET)**. model_table summarizes each patient's history into that row.
+- **Snapshot at diagnosis.** Building it is where we enforce "only facts known when Disease X is diagnosed",
+  which is when the alert fires — preventing future information leaking into the model.
+- **Required deliverable.** Exercise Step 2 asks for a one-row-per-patient dataset, the `model_table` tab
+  defines its columns, and the submission must include it as .csv/.txt/.xlsx.
+- **Reused in production.** The same feature code turns a newly diagnosed patient's EMR events into the
+  row the live model scores — so it is a tested module, not a one-off notebook step.
+- *Plain language:* raw data is the patient's full medical diary; model_table is the one-page summary card
+  at diagnosis. The model learns from thousands of these cards.
+
+**Output:** `deliverables/model_table.csv` — 4,020 rows (one per patient), 24 columns, no missing values.
+Built by `python -m drug_a_alert.pipeline all`.
+
+**Guiding rule — no peeking into the future.** The EMR alert fires at the moment of diagnosis, so every
+feature uses only information recorded **on or before** the diagnosis date. Only TARGET looks forward.
+
+### How model_table is generated (pipeline walkthrough)
+
+Run everything: `python -m drug_a_alert.pipeline all`
+(or one stage: `... pipeline clean` / `... pipeline features`). Design rationale: `docs/adr/0001-data-pipeline-design.md`.
+
+**Stage 1 — clean** (`pipeline.stage_clean`): loads the 3 tables through a `DataSource` (Excel today),
+runs Step 1 cleaning + validation (`clean_all`), saves `data/interim/*.parquet`.
+
+**Stage 2 — features** (`pipeline.stage_features`): reads the cleaned Parquet files, builds model_table,
+saves `data/processed/model_table.parquet` and `deliverables/model_table.csv`.
+Inside it (`src/drug_a_alert/features/build_model_table.py`):
+
+| # | Function | What it does |
+|---|---|---|
+| 1 | `diagnosis_events()` | For each patient, finds the earliest DISEASE_X row → DISEASEX_DT. Picks the record with a physician and known location; if none has a physician, uses the next DISEASE_X record that does. Joins dim_physician for PHYSICIAN_TYPE / STATE; takes LOCATION_TYPE and INSURANCE_TYPE from that record |
+| 2 | `_with_dx_date()` | Adds DAYS_FROM_DX to every event (event date − diagnosis date; negative = before). All later filters use this |
+| 3 | `condition_features()` | Keeps the risk conditions (from params.yaml) with DAYS_FROM_DX ≤ 0 → one 0/1 flag each, NUM_CONDITIONS, NUM_BRIEF_CONDITIONS |
+| 4 | `symptom_features()` | Symptoms with DAYS_FROM_DX between −14 and 0 → NUM_SYMPTOMS, DAYS_SYMPTOM_TO_DX, HAS_DIFFICULTY_BREATHING |
+| 5 | `contraindication_features()` | LOW/MEDIUM/HIGH → 1/2/3 for records up to diagnosis, takes the max |
+| 6 | `engagement_features()` | Distinct event dates with DAYS_FROM_DX between −365 and −1 |
+| 7 | `add_business_rules()` | IS_HIGH_RISK and IS_ELIGIBLE from the age/condition rules in params.yaml |
+| 8 | `build_features()` | Joins demographics (PATIENT_AGE = diagnosis year − birth year) and all feature groups; fills "no records" with 0 (−1 for DAYS_SYMPTOM_TO_DX). **No TARGET — also used for real-time scoring of one patient** |
+| 9 | `build_target()` | Patients with any DRUG A record → TARGET = 1 |
+| 10 | `build_model_table()` | build_features + TARGET, columns in the model_table sheet order then extras; `_check()` fails on duplicate patients or missing required values |
+
+All business rules (condition lists, look-back windows, age limits) are in `params.yaml`, not in code.
+Tests (`tests/test_build_model_table.py`) build a 3-patient example and check every rule, plus that
+scoring one patient alone gives exactly the same features as the batch run.
+
+### Required columns (from the model_table sheet)
+
+| Column | How it is built | Why |
+|---|---|---|
+| PATIENT_ID | One row per patient | Exercise requirement |
+| TARGET | 1 if the patient has any Drug A record, else 0 (631 treated = 15.7%) | Matches the sheet's definition. 89% of treatments are 0–5 days after first diagnosis; ~10% are dated a few days *before* the recorded diagnosis (likely record lag), so no time window is imposed |
+| DISEASEX_DT | Earliest DISEASE_X condition date | 12% of patients have several DISEASE_X records; the first is when the alert would fire |
+| PATIENT_AGE | Diagnosis year − birth year | Only birth year is available, so age may be off by up to 1 year |
+| PATIENT_GENDER | From dim_patient (all M/F in the data) | — |
+| NUM_CONDITIONS | Distinct high-risk conditions on/before diagnosis, from the 6 in the data; DISEASE_X excluded | Data Dictionary defines every CONDITIONS row as a high-risk condition; the brief's list says "such as" (examples). DISEASE_X is the illness itself — counting it would make every patient look high risk |
+| PHYSICIAN_TYPE / STATE | Physician on the first diagnosis record. If that record has no physician, the nearest later DISEASE_X record that has one; otherwise UNKNOWN (554 patients) | Keeps physician info for as many patients as possible without guessing |
+| LOCATION_TYPE | Location of the first diagnosis record | — |
+
+### Additional features (exercise asks for at least 2)
+
+| Feature | Definition | Why it may predict treatment |
+|---|---|---|
+| INSURANCE_TYPE | Payer on the diagnosis record | Coverage affects access to a prescription drug (Medicare 22% treated vs Medicaid 9%) |
+| HAS_<CONDITION> (×6) | Flag per condition | Lets the model and the UI show *which* condition matters |
+| NUM_BRIEF_CONDITIONS | Count of the 4 conditions the brief names explicitly | Sensitivity check against the stricter reading of the brief |
+| NUM_SYMPTOMS | Distinct symptoms in the 14 days up to diagnosis | Severity/visibility of the current illness |
+| DAYS_SYMPTOM_TO_DX | Days from first symptom (in that window) to diagnosis; −1 = none recorded | Drug A must start within 5 days of symptoms — late presenters may be passed over |
+| HAS_DIFFICULTY_BREATHING | Breathing difficulty in that window | Most clinically alarming symptom |
+| CONTRAINDICATION_LEVEL | Highest contraindication on record up to diagnosis (0 none, 1 low, 2 medium, 3 high) | Interacting medications make doctors less likely to prescribe |
+| NUM_VISITS_PRIOR_YEAR | Distinct days with any healthcare record in the prior 365 days | Patients more engaged with care may be more likely to be treated |
+| IS_HIGH_RISK | Age ≥ 65 OR NUM_CONDITIONS ≥ 1 | Brief's high-risk definition (business rule) |
+| IS_ELIGIBLE | Age ≥ 12 AND IS_HIGH_RISK | Brief's eligibility rule — used to decide who can be alerted |
+
+### Data limitations
+- Chronic lung disease, cancer and smoking are in the brief's high-risk list but **not in the data**, so some
+  high-risk patients may be under-counted.
+- "Over the age of 12" is interpreted as **age ≥ 12**.
+- All diagnoses fall between Apr and Jul 2022, so the model reflects early Drug A prescribing behaviour.
+
+### What the table already tells us
+- **2,701 patients are eligible, and 2,155 of them (80%) were not treated** — the gap the alert is meant to close.
+- No patient under 12 was treated (consistent with the label).
+- Treatment rises with age (14% for 12–64 vs 24% for 65+) and with number of conditions (8% with none → ~25% with 4+).
+
+### Step 2 in plain language
+We turned ~115,000 individual medical events into **one summary row per patient** — like a patient's
+"profile card" at the moment the doctor diagnoses Disease X. Each row says who the patient is (age, gender),
+how sick and how at-risk they are (conditions, recent symptoms), what might stop the doctor prescribing
+(other medications), who diagnosed them and where, and — the thing we want to predict — whether they
+actually got Drug A. We were careful to only use facts the doctor could know **at diagnosis time**: if a
+patient's obesity was recorded two weeks *after* diagnosis, it does not count, because the alert could not
+have known about it.
+
+### Why 15 extra features when the exercise asks for "at least 2"?
+
+**Short answer for reviewers:** each feature captures a *different reason* a doctor might or might not
+prescribe Drug A, and each one is grounded in the brief, the Data Dictionary, or the drug's rules. They fall
+into six groups — the number comes from covering those reasons, not from adding columns for their own sake.
+
+| Group | Features | Reason a doctor may or may not prescribe | Where it comes from |
+|---|---|---|---|
+| Access / cost | INSURANCE_TYPE | Can the patient afford / get coverage for the drug? | fact_txn.INSURANCE_TYPE |
+| Which risk factors | HAS_<CONDITION> ×6, NUM_BRIEF_CONDITIONS | Some conditions alarm doctors more than others; also tests the strict reading of the brief | Brief's high-risk list + Data Dictionary |
+| How sick right now | NUM_SYMPTOMS, HAS_DIFFICULTY_BREATHING | Visible, severe illness gets more attention | fact_txn SYMPTOMS |
+| Timing | DAYS_SYMPTOM_TO_DX | Drug A only works if started within 5 days of symptoms | Brief: "must be taken within 5 days" |
+| Barriers | CONTRAINDICATION_LEVEL | Interacting medications make doctors hesitate | Data Dictionary: CONTRAINDICATIONS |
+| Engagement | NUM_VISITS_PRIOR_YEAR | Patients with regular care get faster follow-up | fact_txn visit history |
+| Business rules | IS_HIGH_RISK, IS_ELIGIBLE | Decide *who may be alerted* (not learned by the model) | Brief's eligibility definition |
+
+**Further reasons:**
+- **Explainability.** The UI must show *why* a patient was flagged. "Diabetic, 68, symptoms 4 days ago,
+  not yet treated" is only possible with condition flags and timing features — a single count cannot say that.
+- **Low cost, low risk.** All features are simple, transparent counts or flags, computed only from data
+  available at diagnosis (no leakage). The model and feature-importance analysis in Step 3 show which ones
+  actually matter; weak ones can be dropped.
+- **Clinical alignment.** Timing and contraindications come directly from how Drug A is used, which
+  shows the model reflects the real prescribing decision, not just whatever correlates in the data.
+
+### Each extra feature in plain language (with examples)
+
+1. **INSURANCE_TYPE** — how the patient pays (Commercial, Medicare, Medicaid, Unspecified).
+   *Example:* a 70-year-old on Medicare. *Why:* affects affordability — 22% of Medicare patients were treated vs 9% on Medicaid.
+2–7. **HAS_DIABETES, HAS_HEART_DISEASE, HAS_IMMUNOCOMPROMISED, HAS_OBESITY, HAS_HYPERTENSION,
+   HAS_MENTAL_HEALTH_DISORDERS** — 1 if the patient had that condition on or before diagnosis.
+   *Example:* diabetic + obese → HAS_DIABETES = 1, HAS_OBESITY = 1, others 0.
+   *Why:* NUM_CONDITIONS says *how many*; these say *which*. Needed to explain alerts in the UI.
+8. **NUM_BRIEF_CONDITIONS** — count of only the 4 conditions the brief names (no hypertension / mental health).
+   *Example:* hypertension + diabetes → NUM_CONDITIONS = 2, NUM_BRIEF_CONDITIONS = 1.
+   *Why:* covers the stricter reading of the brief; the model uses whichever predicts better.
+9. **NUM_SYMPTOMS** — different symptoms in the 14 days up to diagnosis.
+   *Example:* fever and cough 3 days before diagnosis → 2. *Why:* a more visibly ill patient may get more attention.
+10. **DAYS_SYMPTOM_TO_DX** — days from first symptom (in that window) to diagnosis; 0 = same day, −1 = no symptom recorded.
+   *Example:* fever June 7, diagnosed June 10 → 3. *Why:* Drug A must start within 5 days; late presenters may miss the window.
+11. **HAS_DIFFICULTY_BREATHING** — 1 if breathing difficulty recorded in that window.
+   *Why:* most alarming symptom; may trigger treatment, or hospital referral instead of an oral drug.
+12. **CONTRAINDICATION_LEVEL** — highest interacting-medication level on record: 0 none, 1 low, 2 medium, 3 high.
+   *Example:* records of low and high → 3. *Why:* a doctor may avoid Drug A because of interactions; a high level
+   may be a *valid* reason not to treat, so alerts can be suppressed for those patients.
+13. **NUM_VISITS_PRIOR_YEAR** — separate days with any medical record in the prior 365 days.
+   *Example:* 8 visits last year → 8. *Why:* patients in regular care tend to get faster follow-up.
+14. **IS_HIGH_RISK** — 1 if age ≥ 65 OR at least one condition.
+   *Example:* healthy 70-year-old → 1; healthy 30-year-old → 0.
+15. **IS_ELIGIBLE** — 1 if age ≥ 12 AND high risk.
+   *Example:* 40-year-old diabetic → 1; 8-year-old diabetic → 0 (too young).
+   *Why:* the alert fires only when **IS_ELIGIBLE = 1 AND the model predicts a low chance of treatment**.
+
+**Not used as model inputs:** PATIENT_ID (identifier), DISEASEX_DT (anchor date used to build features).
+IS_ELIGIBLE / IS_HIGH_RISK are primarily used to decide who can be alerted (see Step 3).

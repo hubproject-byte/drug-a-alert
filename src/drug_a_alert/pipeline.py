@@ -1,0 +1,91 @@
+"""Batch pipeline: runs stages and moves artifacts between them.
+
+Each stage reads its inputs from disk and writes its outputs to disk, so:
+- a stage can be re-run on its own (e.g. change a feature, skip cleaning);
+- outputs can be versioned (DVC tracks them — see dvc.yaml);
+- the same stages can be scheduled by an orchestrator (Airflow, Prefect,
+  Dagster) in production without code changes.
+
+Usage:
+    python -m drug_a_alert.pipeline clean      # stage 1: raw -> data/interim/*.parquet
+    python -m drug_a_alert.pipeline features   # stage 2: interim -> model_table
+    python -m drug_a_alert.pipeline all        # both, in order
+"""
+import argparse
+import logging
+import sys
+import time
+from contextlib import contextmanager
+
+from drug_a_alert import config
+from drug_a_alert.data.clean import clean_all
+from drug_a_alert.data.sources import ExcelSource, RawTables
+from drug_a_alert.features.build_model_table import build_model_table
+from drug_a_alert.io import read_table, write_table
+
+logger = logging.getLogger("drug_a_alert.pipeline")
+
+INTERIM = {
+    "fact_txn": config.INTERIM_DIR / "fact_txn.parquet",
+    "dim_patient": config.INTERIM_DIR / "dim_patient.parquet",
+    "dim_physician": config.INTERIM_DIR / "dim_physician.parquet",
+}
+MODEL_TABLE = config.PROCESSED_DIR / "model_table.parquet"
+MODEL_TABLE_CSV = config.DELIVERABLES_DIR / "model_table.csv"
+
+
+@contextmanager
+def _timed(stage: str):
+    start = time.perf_counter()
+    logger.info("stage '%s' started", stage)
+    yield
+    logger.info("stage '%s' finished in %.1fs", stage, time.perf_counter() - start)
+
+
+def stage_clean(source=None) -> None:
+    """Stage 1: load raw data from a source, clean + validate, save to data/interim/."""
+    with _timed("clean"):
+        cleaned = clean_all((source or ExcelSource()).load())
+        write_table(cleaned.fact_txn, INTERIM["fact_txn"])
+        write_table(cleaned.dim_patient, INTERIM["dim_patient"])
+        write_table(cleaned.dim_physician, INTERIM["dim_physician"])
+
+
+def stage_features() -> None:
+    """Stage 2: read cleaned tables, build model_table, save Parquet + CSV deliverable."""
+    with _timed("features"):
+        tables = RawTables(**{name: read_table(path, "clean") for name, path in INTERIM.items()})
+        table = build_model_table(tables.fact_txn, tables.dim_patient, tables.dim_physician)
+        write_table(table, MODEL_TABLE)
+        MODEL_TABLE_CSV.parent.mkdir(parents=True, exist_ok=True)
+        table.assign(DISEASEX_DT=table["DISEASEX_DT"].dt.strftime("%Y-%m-%d")).to_csv(
+            MODEL_TABLE_CSV, index=False
+        )
+        eligible = table["IS_ELIGIBLE"] == 1
+        logger.info(
+            "model_table: %d patients, %.1f%% treated, %d eligible, %d eligible & untreated",
+            len(table), 100 * table["TARGET"].mean(), eligible.sum(),
+            (eligible & (table["TARGET"] == 0)).sum(),
+        )
+
+
+STAGES = {"clean": [stage_clean], "features": [stage_features], "all": [stage_clean, stage_features]}
+
+
+def main(argv=None) -> int:
+    parser = argparse.ArgumentParser(description="Drug A alert batch pipeline")
+    parser.add_argument("stage", choices=STAGES)
+    args = parser.parse_args(argv)
+
+    logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
+    try:
+        for stage in STAGES[args.stage]:
+            stage()
+    except (FileNotFoundError, ValueError) as exc:
+        logger.error("%s", exc)
+        return 1
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
