@@ -10,12 +10,12 @@ is not statistically meaningful.
 
 | Model | CV ROC-AUC | Holdout ROC-AUC | vs LR [95% CI] | Holdout PR-AUC | Brier | Tuning time |
 |---|---|---|---|---|---|---|
-| LightGBM | 0.712 | 0.694 | +0.012 [-0.015, +0.039] | 0.331 | 0.151 | 14s |
-| Random Forest | 0.709 | 0.692 | +0.010 [-0.022, +0.042] | 0.331 | 0.151 | 86s |
-| XGBoost | 0.717 | 0.683 | +0.002 [-0.026, +0.028] | 0.313 | 0.156 | 79s |
+| XGBoost | 0.718 | 0.699 | +0.018 [-0.011, +0.046] | 0.346 | 0.150 | 13s |
+| LightGBM | 0.712 | 0.694 | +0.012 [-0.015, +0.039] | 0.331 | 0.151 | 15s |
+| Random Forest | 0.709 | 0.692 | +0.010 [-0.022, +0.042] | 0.331 | 0.151 | 72s |
 | Logistic Regression | 0.707 | 0.681 | — | 0.322 | 0.155 | 4s |
-| Gradient Boosting (sklearn) | 0.710 | 0.678 | -0.004 [-0.031, +0.023] | 0.326 | 0.155 | 48s |
-| Neural Network (MLP) | 0.683 | 0.647 | -0.034 [-0.078, +0.011] | 0.299 | 0.160 | 12s |
+| Gradient Boosting (sklearn) | 0.710 | 0.678 | -0.004 [-0.031, +0.023] | 0.326 | 0.155 | 27s |
+| Neural Network (MLP) | 0.683 | 0.647 | -0.034 [-0.078, +0.011] | 0.299 | 0.160 | 10s |
 
 ## Robustness check — 25 paired splits (5×5 repeated CV, all eligible patients)
 
@@ -25,13 +25,13 @@ the top models on 25 different splits of the same data gives a more reliable est
 | Model | Mean ROC-AUC | Mean difference vs LR | Splits where it beats LR |
 |---|---|---|---|
 | Logistic Regression | 0.706 ± 0.024 | — | — |
+| XGBoost | 0.711 ± 0.021 | +0.0054 | 17/25 |
 | LightGBM | 0.710 ± 0.023 | +0.0046 | 12/25 |
 | Random Forest | 0.700 ± 0.020 | -0.0052 | 10/25 |
-| XGBoost | 0.709 ± 0.024 | +0.0036 | 14/25 |
 
 ## Conclusion
 
-The best challenger (LightGBM) is ahead of Logistic Regression by only **+0.005 ROC-AUC on
+The best challenger (XGBoost) is ahead of Logistic Regression by only **+0.005 ROC-AUC on
 average** across 25 splits — below the 0.01 margin set in the champion rule, and within
 normal split-to-split noise (±0.02). HyperOpt tuning of Logistic Regression found
 essentially the same setting as the production grid search. **Logistic Regression stays the champion**:
@@ -40,9 +40,9 @@ information in the data, not from the choice of algorithm; better features would
 
 ## Best hyper-parameters found
 
+- **XGBoost:** `{'colsample_bytree': 0.94244, 'learning_rate': 0.01308, 'max_depth': 4, 'min_child_weight': 1.19668, 'n_estimators': 425, 'reg_lambda': 0.27102, 'subsample': 0.72017}`
 - **LightGBM:** `{'colsample_bytree': 0.79554, 'learning_rate': 0.02321, 'min_child_samples': 20, 'n_estimators': 500, 'num_leaves': 4, 'reg_lambda': 4.19688, 'subsample': 0.69298, 'subsample_freq': 1}`
 - **Random Forest:** `{'max_depth': 10, 'max_features': 0.48816, 'min_samples_leaf': 5, 'n_estimators': 300}`
-- **XGBoost:** `{'colsample_bytree': 0.55331, 'learning_rate': 0.02352, 'max_depth': 4, 'min_child_weight': 1.23989, 'n_estimators': 475, 'reg_lambda': 0.14601, 'subsample': 0.66531}`
 - **Logistic Regression:** `{'C': 1.04441}`
 - **Gradient Boosting (sklearn):** `{'l2_regularization': 0.00558, 'learning_rate': 0.04132, 'max_depth': 3, 'max_iter': 425, 'min_samples_leaf': 30}`
 - **Neural Network (MLP):** `{'alpha': 0.22222, 'layers': 1, 'lr': 0.00986, 'units': 48}`

@@ -3,6 +3,8 @@
 EMR alert that flags patients diagnosed with Disease X who are **eligible for Drug A but unlikely to be
 treated**, so the doctor can act at the point of diagnosis.
 
+![Worklist and patient panel](docs/images/ui-worklist-patient.png)
+
 > Work in progress — built step by step. Sections marked *(coming)* are added in later steps.
 
 ## Quick start
@@ -42,6 +44,14 @@ src/drug_a_alert/
   models/evaluate.py        Step 3 — metrics, threshold table, importance, figures
   models/alert_model.py     the deployable model: predict, explain, alert decision
   models/report.py          writes reports/model_report.md and metrics.json
+  api/app.py                FastAPI routes, middleware, error handling, app factory
+  api/schemas.py            request/response contract (Pydantic)
+  api/repository.py         patient data access (EMR stand-in)
+  api/actions.py            alert action store (SQLite)
+  api/monitoring.py         request and model metrics
+frontend/                   React + TypeScript UI (Vite)
+  src/components/           Worklist, PatientPanel, LikelihoodScale, Drivers, ActionForm, ScorePatient, ModelPage
+  src/lib/                  typed API client, types, formatting
 tests/                      unit tests
 docs/assumptions.md         every data/modelling decision, technical + plain language
 docs/adr/                   architecture decision records
@@ -67,6 +77,42 @@ A benchmark of 6 model families (XGBoost, LightGBM, Random Forest, neural networ
 found no meaningful gain over Logistic Regression (best: +0.005 ROC-AUC over 25 splits) —
 [`reports/model_benchmark.md`](reports/model_benchmark.md). Re-run it:
 `pip install -e ".[experiments]"` then `python experiments/model_benchmark.py` (~5 min).
-## API & UI *(coming — Step 4)*
+## Run the application (API + UI)
+
+Two services, two terminals. Run the pipeline first so the model and data exist.
+
+```bash
+# Terminal 1 — API on http://localhost:8000  (interactive docs: /docs)
+uvicorn drug_a_alert.api.app:app --reload
+
+# Terminal 2 — UI on http://localhost:5173  (needs Node 20+)
+cd frontend
+npm install
+npm run dev
+```
+
+Open http://localhost:5173. The UI forwards `/api` calls to the API, so no extra configuration is needed.
+
+Try the API directly:
+
+```bash
+curl -X POST http://localhost:8000/api/v1/predict -H "Content-Type: application/json" \
+  -d '{"age":68,"gender":"F","physician_type":"EMERGENCY MEDICINE","physician_state":"TX",
+       "location_type":"EMERGENCY ROOM - HOSPITAL","insurance_type":"MEDICARE","has_diabetes":true}'
+```
+
+Tests: `pytest` (backend, 53) and `cd frontend && npm test` (UI, 6).
+
+## Architecture
+
+Monorepo with two services: a **FastAPI** service (validation, scoring, explanations, worklist, alert
+actions, health and metrics) and a **React + TypeScript** UI. Both share one repo and CI; each runs in its own
+container and can be scaled or released separately.
+
+![Architecture](docs/images/architecture-overview.png)
+
+- [`docs/architecture.md`](docs/architecture.md) — components, request flow, error handling, monitoring, scaling
+- [`docs/api.md`](docs/api.md) — endpoints, request/response examples, status codes, configuration
+- [`docs/adr/0003-application-architecture.md`](docs/adr/0003-application-architecture.md) — monorepo vs monolith vs microservices, stack choice
 ## Docker *(coming — Step 5)*
 ## Versioning & team practices *(coming — Steps 6–7)*

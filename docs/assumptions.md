@@ -264,3 +264,36 @@ more likely treated), the doctor's state and specialty (ER doctors treat less th
 
 **Example alert explanation.** *"Likelihood of treatment 10%. Lowers it: diagnosed in the emergency room
 (−12 points), not immunocompromised (−2 points)."*
+
+
+## Step 4 – API and UI
+
+Full details: `docs/architecture.md`, `docs/api.md`, `docs/adr/0003-application-architecture.md`.
+
+| # | Decision | Why |
+|---|---|---|
+| 1 | **Monorepo, two services** (FastAPI API + React UI) | Shared feature code for training and serving, one CI; UI and model deploy and scale separately; no 3+ service overhead for a small team |
+| 2 | **Eligibility computed by the API**, never accepted as input | A client bug can't alert on ineligible patients; one auditable rule |
+| 3 | Patient data = cleaned case-study tables, scored at startup | Stand-in for the EMR; replaceable behind `PatientRepository` |
+| 4 | Clinician actions stored with **model version and likelihood** | Feedback loop: measures alert usefulness and creates labels for retraining |
+| 5 | **Degraded mode** instead of crash when model/data missing | `/health` explains, scoring returns 503 with the fix — easier operations |
+| 6 | UI shows likelihood as a **lab-style reading** with threshold | Familiar to clinicians; red used only for the alert flag |
+| 7 | Actual treatment outcome **not shown** in the UI | At diagnosis time it's unknown; showing it would mislead |
+
+### Step 4 in plain language
+
+**The API** is the "engine room". Any system — our UI, or the hospital's EMR — sends it a patient's details
+and gets back: the chance this patient gets Drug A, whether they qualify, whether to alert, and the main
+reasons. It checks every request (a typo or impossible age gets a clear error), logs every call, and reports
+its own health.
+
+**The UI** is what a care coordinator uses. On the left: the list of flagged patients, least likely to be
+treated first, filterable by status, place and doctor specialty. Click a patient and the right side shows
+their likelihood like a lab result ("4% — Low", with the 15% alert line marked), *why* (e.g. "diagnosed in the
+emergency room −5 points"), their key facts, and buttons to record what happened: prescribed, not appropriate,
+patient declined, dismissed. Recording an action updates the counts at the top and moves the patient out of
+the open list. A second tab lets anyone try a hypothetical patient; a third explains the model in plain words.
+
+**Why two pieces instead of one.** The screen and the engine change for different reasons and at different
+speeds. Keeping them separate (but in one code repository) means each can be updated or scaled on its own,
+without the complexity of splitting the system into many small services.
