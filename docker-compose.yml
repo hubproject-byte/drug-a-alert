@@ -1,0 +1,57 @@
+# Run the whole system with one command:
+#     docker compose up --build
+# then open http://localhost:8080 (UI) and http://localhost:8000/docs (API).
+#
+# Services
+#   pipeline  one-off job: clean data + train model, writes to shared volumes, then exits
+#   api       FastAPI; starts only after the pipeline succeeded; reads model + data read-only
+#   ui        nginx serving the React build; forwards /api to the api service
+#
+# Training and serving are separate containers from the same image: the API never
+# trains, and a new model is produced by re-running the pipeline service.
+
+name: drug-a-alert
+
+services:
+  pipeline:
+    build: .
+    image: drug-a-alert-api:latest
+    command: ["python", "-m", "drug_a_alert.pipeline", "all"]
+    volumes:
+      - interim-data:/app/data/interim
+      - models:/app/models
+    restart: "no"
+
+  api:
+    build: .                      # same image as pipeline (second build is a cache hit)
+    image: drug-a-alert-api:latest
+    depends_on:
+      pipeline:
+        condition: service_completed_successfully
+    environment:
+      LOG_LEVEL: INFO
+      MAX_BATCH_SIZE: "1000"
+      # UI is served through nginx on the same origin; this only matters for direct browser calls
+      CORS_ORIGINS: http://localhost:8080
+    volumes:
+      - interim-data:/app/data/interim:ro
+      - models:/app/models:ro
+      - actions:/app/data/app          # alert actions survive restarts
+    ports:
+      - "8000:8000"
+    restart: unless-stopped
+
+  ui:
+    build: ./frontend
+    image: drug-a-alert-ui:latest
+    depends_on:
+      api:
+        condition: service_healthy
+    ports:
+      - "8080:80"
+    restart: unless-stopped
+
+volumes:
+  interim-data:   # cleaned patient tables (pipeline -> api)
+  models:         # trained model artifact (pipeline -> api)
+  actions:        # SQLite database of clinician actions

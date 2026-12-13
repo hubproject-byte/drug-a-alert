@@ -7,7 +7,23 @@ treated**, so the doctor can act at the point of diagnosis.
 
 > Work in progress — built step by step. Sections marked *(coming)* are added in later steps.
 
-## Quick start
+## Quick start with Docker (recommended)
+
+```bash
+docker compose up --build
+```
+
+Open **http://localhost:8080** (UI) and **http://localhost:8000/docs** (API). The first run cleans the data
+and trains the model inside a container (~15 s), then starts the API and UI. Check the API from inside its
+container:
+
+```bash
+docker compose exec api python -m drug_a_alert.api.smoke_test     # 11/11 checks passed
+```
+
+Details: [`docs/deployment.md`](docs/deployment.md).
+
+## Quick start without Docker
 
 ```bash
 python -m venv .venv
@@ -49,9 +65,14 @@ src/drug_a_alert/
   api/repository.py         patient data access (EMR stand-in)
   api/actions.py            alert action store (SQLite)
   api/monitoring.py         request and model metrics
+  api/smoke_test.py         end-to-end check of a running API (used in Docker and CI)
 frontend/                   React + TypeScript UI (Vite)
   src/components/           Worklist, PatientPanel, LikelihoodScale, Drivers, ActionForm, ScorePatient, ModelPage
   src/lib/                  typed API client, types, formatting
+Dockerfile                  API + pipeline image
+docker-compose.yml          pipeline -> api -> ui, one command
+frontend/Dockerfile         UI image (Node build -> nginx)
+frontend/nginx.conf         serves UI, proxies /api to the API
 tests/                      unit tests
 docs/assumptions.md         every data/modelling decision, technical + plain language
 docs/adr/                   architecture decision records
@@ -114,5 +135,10 @@ container and can be scaled or released separately.
 - [`docs/architecture.md`](docs/architecture.md) — components, request flow, error handling, monitoring, scaling
 - [`docs/api.md`](docs/api.md) — endpoints, request/response examples, status codes, configuration
 - [`docs/adr/0003-application-architecture.md`](docs/adr/0003-application-architecture.md) — monorepo vs monolith vs microservices, stack choice
-## Docker *(coming — Step 5)*
+## Deployment
+
+Two images (API + pipeline in Python; UI on nginx) orchestrated by `docker-compose.yml`: a one-off `pipeline`
+job trains the model into a shared volume, the `api` starts once it succeeds, the `ui` once the API is healthy.
+Non-root containers, healthchecks, environment-variable configuration, persistent action store.
+See [`docs/deployment.md`](docs/deployment.md) for commands, volumes and the path to production.
 ## Versioning & team practices *(coming — Steps 6–7)*
