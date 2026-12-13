@@ -37,13 +37,6 @@ export function LikelihoodScale({ likelihood, threshold, eligible, alert }: Prop
         <span style={{ left: at(threshold) }}>Alert below {pct(threshold)}</span>
         <span style={{ left: "100%" }}>{pct(SCALE_MAX)}+</span>
       </div>
-      <p className="scale-note">
-        {!eligible
-          ? "Not eligible for Drug A (must be 12 or older and high risk), so no alert is raised."
-          : alert
-            ? "Eligible, and less likely to be treated than the alert threshold. Review whether Drug A is appropriate."
-            : "Eligible, and likely enough to be treated that no alert is raised."}
-      </p>
     </div>
   );
 }

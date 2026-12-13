@@ -193,3 +193,25 @@ def test_metrics_count_predictions(client):
     m = client.get("/api/v1/metrics").json()
     assert m["model"]["predictions"] >= 1
     assert m["routes"]["POST /api/v1/predict"]["requests"] >= 1
+
+
+def test_prediction_explains_eligibility(client):
+    """The response says WHY a patient is eligible, so the UI can show it."""
+    e = client.post("/api/v1/predict", json={**VALID, "age": 15, "has_diabetes": False,
+                                             "has_immunocompromised": True}).json()["eligibility"]
+    assert e["meets_min_age"] and not e["high_risk_by_age"]
+    assert e["high_risk_conditions"] == ["Immunocompromised"]
+    assert e["is_high_risk"] and e["is_eligible"]
+
+
+def test_eligibility_by_age_alone_and_too_young(client):
+    old = client.post("/api/v1/predict", json={**VALID, "age": 70, "has_diabetes": False}).json()["eligibility"]
+    assert old["high_risk_by_age"] and old["high_risk_conditions"] == [] and old["is_eligible"]
+    child = client.post("/api/v1/predict", json={**VALID, "age": 10}).json()["eligibility"]
+    assert not child["meets_min_age"] and child["is_high_risk"] and not child["is_eligible"]
+
+
+def test_patient_detail_includes_eligibility(client):
+    body = client.get("/api/v1/patients/1").json()
+    e = body["prediction"]["eligibility"]
+    assert e["age"] == body["features"]["age"] and e["min_age"] == 12

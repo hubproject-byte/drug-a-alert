@@ -167,6 +167,20 @@ table { border-collapse: collapse; width: 100%; }
 .scale-ticks span:last-child { transform: translateX(-100%); }
 .scale-note { font-size: var(--fs-sm); margin: 0.5rem 0 0; }
 
+/* Alert checklist — the rule, spelled out */
+.checklist ul { list-style: none; margin: 0; padding: 0; }
+.checklist li {
+  display: grid; grid-template-columns: 1.5rem minmax(0, 1fr) auto; gap: 0.5rem; align-items: baseline;
+  padding: 0.45rem 0; border-bottom: 1px solid var(--rule); font-size: var(--fs-sm);
+}
+.check-mark { font-weight: 700; text-align: center; }
+.is-met .check-mark { color: var(--ink); }
+.is-unmet .check-mark { color: var(--muted); }
+.is-unmet .check-label { color: var(--muted); }
+.check-detail { color: var(--ink); font-weight: 600; text-align: right; }
+.check-conclusion { margin: 0.7rem 0 0; font-size: var(--fs-sm); font-weight: 600; color: var(--ink); }
+.check-conclusion.is-alert { color: var(--low); }
+
 /* Drivers */
 .drivers-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 1.25rem; }
 .drivers ul { list-style: none; margin: 0; padding: 0; }

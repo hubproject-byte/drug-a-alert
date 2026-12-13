@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { api, ApiError } from "../lib/api";
 import type { PatientDetail } from "../lib/types";
 import { ActionForm } from "./ActionForm";
+import { AlertChecklist } from "./AlertChecklist";
 import { Drivers } from "./Drivers";
 import { LikelihoodScale } from "./LikelihoodScale";
 import { PatientFacts } from "./PatientFacts";
@@ -56,6 +57,7 @@ export function PatientPanel({ patientId, onChanged }: Props) {
       </header>
       <LikelihoodScale likelihood={p.likelihood_of_treatment} threshold={p.threshold}
         eligible={p.is_eligible} alert={p.alert} />
+      <AlertChecklist prediction={p} diagnosisDate={patient.diagnosis_date} />
       <Drivers lowers={p.lowers_likelihood} raises={p.raises_likelihood} />
       <ActionForm
         patientId={patient.patient_id}

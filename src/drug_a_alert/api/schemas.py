@@ -110,12 +110,28 @@ class Driver(BaseModel):
     effect: float = Field(description="Change in likelihood vs a typical eligible patient (−0.05 = −5 points)")
 
 
+class Eligibility(BaseModel):
+    """Why the patient is (or is not) eligible — the business rule, spelled out.
+
+    Computed by the API from params.yaml so the explanation always matches the
+    rule actually applied."""
+    age: int
+    min_age: int = Field(description="Minimum age for Drug A")
+    high_risk_age: int = Field(description="Age at which a patient is high risk on age alone")
+    meets_min_age: bool
+    high_risk_by_age: bool
+    high_risk_conditions: list[str] = Field(description="Plain-language names of high-risk conditions present")
+    is_high_risk: bool
+    is_eligible: bool
+
+
 class Prediction(BaseModel):
     likelihood_of_treatment: float = Field(ge=0, le=1)
     is_eligible: bool
     alert: bool = Field(description="True if eligible AND likelihood below threshold")
     threshold: float
     model_version: str
+    eligibility: Eligibility
     lowers_likelihood: list[Driver] = []
     raises_likelihood: list[Driver] = []
 

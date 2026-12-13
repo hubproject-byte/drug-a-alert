@@ -279,6 +279,7 @@ Full details: `docs/architecture.md`, `docs/api.md`, `docs/adr/0003-application-
 | 5 | **Degraded mode** instead of crash when model/data missing | `/health` explains, scoring returns 503 with the fix — easier operations |
 | 6 | UI shows likelihood as a **lab-style reading** with threshold | Familiar to clinicians; red used only for the alert flag |
 | 7 | Actual treatment outcome **not shown** in the UI | At diagnosis time it's unknown; showing it would mislead |
+| 8 | Every alert shows a **"Why this patient is flagged" checklist** (diagnosed, age ≥ 12, high risk + which condition, likelihood < 15%), built from an `eligibility` object returned by the API | Clinicians see the rule applied to *this* patient without working it out; the server owns the rule so the explanation can't drift from it |
 
 ### Step 4 in plain language
 

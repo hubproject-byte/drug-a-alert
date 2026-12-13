@@ -17,12 +17,24 @@ export interface Driver {
   effect: number; // change in likelihood vs a typical eligible patient (−0.05 = −5 points)
 }
 
+export interface Eligibility {
+  age: number;
+  min_age: number;
+  high_risk_age: number;
+  meets_min_age: boolean;
+  high_risk_by_age: boolean;
+  high_risk_conditions: string[];
+  is_high_risk: boolean;
+  is_eligible: boolean;
+}
+
 export interface Prediction {
   likelihood_of_treatment: number;
   is_eligible: boolean;
   alert: boolean;
   threshold: number;
   model_version: string;
+  eligibility: Eligibility;
   lowers_likelihood: Driver[];
   raises_likelihood: Driver[];
 }

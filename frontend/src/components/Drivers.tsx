@@ -31,7 +31,7 @@ function DriverList({ title, items, kind }: { title: string; items: Driver[]; ki
 export function Drivers({ lowers, raises }: { lowers: Driver[]; raises: Driver[] }) {
   return (
     <section className="drivers" aria-labelledby="drivers-title">
-      <h3 id="drivers-title">Why this likelihood</h3>
+      <h3 id="drivers-title">What drives the likelihood</h3>
       <p className="muted small">Compared with a typical eligible patient, in percentage points.</p>
       <div className="drivers-grid">
         <DriverList title="Lowers it" items={lowers} kind="lower" />
