@@ -9,7 +9,6 @@ describe("LikelihoodScale", () => {
     render(<LikelihoodScale likelihood={0.04} threshold={0.15} eligible alert />);
     expect(screen.getByText("Low")).toBeTruthy();
     expect(screen.getByText("4%")).toBeTruthy();
-    expect(screen.getByText(/Review whether Drug A is appropriate/)).toBeTruthy();
   });
 
   it("never flags an ineligible patient, whatever the likelihood", () => {

@@ -35,6 +35,7 @@ from drug_a_alert.api.schemas import (
     ActionRequest,
     BatchPredictRequest,
     BatchPrediction,
+    Eligibility,
     ErrorResponse,
     Health,
     ModelInfo,
@@ -49,7 +50,7 @@ from drug_a_alert.api.schemas import (
 from drug_a_alert.api.settings import Settings, get_settings
 from drug_a_alert.config import load_params
 from drug_a_alert.features.build_model_table import add_business_rules
-from drug_a_alert.models.alert_model import AlertModel
+from drug_a_alert.models.alert_model import FEATURE_LABELS, AlertModel
 
 logger = logging.getLogger("drug_a_alert.api")
 API_PREFIX = "/api/v1"
@@ -98,13 +99,28 @@ def _drivers(items) -> list[dict]:
     return list(items) if isinstance(items, list) else []
 
 
-def _prediction(row: pd.Series, model: AlertModel) -> Prediction:
+def _eligibility(features: pd.Series) -> Eligibility:
+    """Spell out the eligibility rule for one patient, using the live params."""
+    p = load_params()
+    age = int(features["PATIENT_AGE"])
+    conditions = [FEATURE_LABELS.get(f"HAS_{c}", c.title()) for c in p.features.risk_conditions
+                  if int(features.get(f"HAS_{c}", 0)) == 1]
+    return Eligibility(
+        age=age, min_age=p.eligibility.min_age, high_risk_age=p.eligibility.high_risk_age,
+        meets_min_age=age >= p.eligibility.min_age, high_risk_by_age=age >= p.eligibility.high_risk_age,
+        high_risk_conditions=conditions, is_high_risk=bool(features["IS_HIGH_RISK"]),
+        is_eligible=bool(features["IS_ELIGIBLE"]),
+    )
+
+
+def _prediction(row: pd.Series, model: AlertModel, features: pd.Series) -> Prediction:
     return Prediction(
         likelihood_of_treatment=float(row["likelihood_of_treatment"]),
         is_eligible=bool(row["is_eligible"]),
         alert=bool(row["alert"]),
         threshold=model.threshold,
         model_version=model.version,
+        eligibility=_eligibility(features),
         lowers_likelihood=_drivers(row.get("lowers_likelihood")),
         raises_likelihood=_drivers(row.get("raises_likelihood")),
     )
@@ -118,7 +134,7 @@ def _score_requests(items: list[PatientFeatures], model: AlertModel, state: AppS
     frame = add_business_rules(frame, params)          # eligibility = business rule, not user input
     scored = model.score(frame, explain=True)
     state.metrics.record_predictions(scored["likelihood_of_treatment"], scored["alert"])
-    return [_prediction(row, model) for _, row in scored.iterrows()]
+    return [_prediction(row, model, frame.iloc[i]) for i, (_, row) in enumerate(scored.iterrows())]
 
 
 def _features_model(row: pd.Series) -> PatientFeatures:
@@ -218,7 +234,7 @@ def get_patient(patient_id: int, repo: PatientRepository = Depends(require_repo)
         features=_features_model(feats),
         num_conditions=int(feats["NUM_CONDITIONS"]),
         is_high_risk=bool(feats["IS_HIGH_RISK"]),
-        prediction=_prediction(repo.prediction(patient_id), repo.model),
+        prediction=_prediction(repo.prediction(patient_id), repo.model, feats),
         actions=[_action_model(a) for a in actions.for_patient(patient_id)],
     )
 

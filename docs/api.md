@@ -62,6 +62,12 @@ Response:
   "alert": true,
   "threshold": 0.15,
   "model_version": "202612121547-logistic_regression-63f94630",
+  "eligibility": {
+    "age": 68, "min_age": 12, "high_risk_age": 65,
+    "meets_min_age": true, "high_risk_by_age": true,
+    "high_risk_conditions": ["Diabetes", "Hypertension"],
+    "is_high_risk": true, "is_eligible": true
+  },
   "lowers_likelihood": [
     {"feature": "LOCATION_TYPE", "label": "Place of diagnosis", "value": "EMERGENCY ROOM - HOSPITAL", "effect": -0.1466},
     {"feature": "DAYS_SYMPTOM_TO_DX", "label": "Days from first symptom to diagnosis", "value": "3", "effect": -0.0294}
@@ -75,6 +81,9 @@ Response:
 - `likelihood_of_treatment` — calibrated probability (0–1) of being treated with Drug A.
 - `is_eligible` — computed by the API (age ≥ 12 AND (age ≥ 65 OR ≥ 1 high-risk condition)); not accepted as input.
 - `alert` — `is_eligible AND likelihood_of_treatment < threshold`.
+- `eligibility` — the eligibility rule spelled out for this patient (which age test and which high-risk
+  conditions apply), using the live `params.yaml` values. The UI shows it as the "Why this patient is flagged"
+  checklist, so the explanation always matches the rule actually applied.
 - `effect` — change in likelihood versus a typical eligible patient (−0.15 = −15 percentage points).
 
 ## `GET /api/v1/patients`
