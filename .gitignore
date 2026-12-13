@@ -9,3 +9,7 @@ data/processed/
 models/*.joblib
 *.egg-info/
 .env
+data/app/
+node_modules/
+frontend/dist/
+*.tsbuildinfo

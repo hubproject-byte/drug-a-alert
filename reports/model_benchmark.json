@@ -5,11 +5,11 @@
       "cv_roc_auc": 0.7070494311981308,
       "holdout_roc_auc": 0.6814840499306518,
       "holdout_pr_auc": 0.3224337081821583,
-      "holdout_brier": 0.1545418237399646,
+      "holdout_brier": 0.15454182373996317,
       "best_params": {
         "C": 1.04441
       },
-      "seconds": 4.0,
+      "seconds": 3.6,
       "diff_vs_lr": 0.0,
       "diff_ci95": [
         0.0,
@@ -29,7 +29,7 @@
         "max_iter": 425,
         "min_samples_leaf": 30
       },
-      "seconds": 47.9,
+      "seconds": 27.3,
       "diff_vs_lr": -0.0037679149329633566,
       "diff_ci95": [
         -0.031235864730906334,
@@ -38,24 +38,24 @@
     },
     {
       "model": "XGBoost",
-      "cv_roc_auc": 0.7169869956569432,
-      "holdout_roc_auc": 0.6834026814609339,
-      "holdout_pr_auc": 0.3133031643080262,
-      "holdout_brier": 0.15579847991466522,
+      "cv_roc_auc": 0.7180694600610111,
+      "holdout_roc_auc": 0.6990522422561257,
+      "holdout_pr_auc": 0.3457122934588127,
+      "holdout_brier": 0.14992406964302063,
       "best_params": {
-        "colsample_bytree": 0.55331,
-        "learning_rate": 0.02352,
+        "colsample_bytree": 0.94244,
+        "learning_rate": 0.01308,
         "max_depth": 4,
-        "min_child_weight": 1.23989,
-        "n_estimators": 475,
-        "reg_lambda": 0.14601,
-        "subsample": 0.66531
+        "min_child_weight": 1.19668,
+        "n_estimators": 425,
+        "reg_lambda": 0.27102,
+        "subsample": 0.72017
       },
-      "seconds": 78.7,
-      "diff_vs_lr": 0.0019186315302820445,
+      "seconds": 12.7,
+      "diff_vs_lr": 0.017568192325473908,
       "diff_ci95": [
-        -0.026052499519215743,
-        0.027933193776463267
+        -0.011199544237676471,
+        0.04554013802971657
       ]
     },
     {
@@ -74,7 +74,7 @@
         "subsample": 0.69298,
         "subsample_freq": 1
       },
-      "seconds": 13.7,
+      "seconds": 15.4,
       "diff_vs_lr": 0.012020342117429528,
       "diff_ci95": [
         -0.015013664685890105,
@@ -93,7 +93,7 @@
         "min_samples_leaf": 5,
         "n_estimators": 300
       },
-      "seconds": 86.3,
+      "seconds": 72.3,
       "diff_vs_lr": 0.010171058714748216,
       "diff_ci95": [
         -0.022393447762018813,
@@ -105,14 +105,14 @@
       "cv_roc_auc": 0.683445199660546,
       "holdout_roc_auc": 0.6472723069810449,
       "holdout_pr_auc": 0.29912900829801975,
-      "holdout_brier": 0.1600385745244384,
+      "holdout_brier": 0.16003857452443837,
       "best_params": {
         "alpha": 0.22222,
         "layers": 1,
         "lr": 0.00986,
         "units": 48
       },
-      "seconds": 12.3,
+      "seconds": 10.0,
       "diff_vs_lr": -0.03421174294960694,
       "diff_ci95": [
         -0.07771297915119968,
@@ -129,6 +129,13 @@
       "wins_vs_lr": 0
     },
     {
+      "model": "XGBoost",
+      "mean_auc": 0.7109794202051593,
+      "std_auc": 0.02125878170878596,
+      "mean_diff_vs_lr": 0.005368944344571749,
+      "wins_vs_lr": 17
+    },
+    {
       "model": "LightGBM",
       "mean_auc": 0.7101963933595088,
       "std_auc": 0.023277431196478994,
@@ -141,13 +148,6 @@
       "std_auc": 0.019947221456400092,
       "mean_diff_vs_lr": -0.005190729320063694,
       "wins_vs_lr": 10
-    },
-    {
-      "model": "XGBoost",
-      "mean_auc": 0.7092261494013767,
-      "std_auc": 0.023534399401251592,
-      "mean_diff_vs_lr": 0.0036156735407890128,
-      "wins_vs_lr": 14
     }
   ]
 }
