@@ -5,6 +5,7 @@ Two kinds of settings live here:
 - Business rules and feature parameters, loaded from params.yaml so they can be
   changed and reviewed without touching code.
 """
+import os
 from dataclasses import dataclass, field
 from functools import lru_cache
 from pathlib import Path
@@ -14,7 +15,10 @@ import yaml
 # --------------------------------------------------------------------------- #
 # Paths
 # --------------------------------------------------------------------------- #
-PROJECT_ROOT = Path(__file__).resolve().parents[2]
+# Project root: the repo checkout by default (src/drug_a_alert/config.py -> repo).
+# When the package is installed into site-packages (e.g. in a Docker image), set
+# DRUG_A_ALERT_HOME to the folder holding params.yaml, data/ and models/.
+PROJECT_ROOT = Path(os.getenv("DRUG_A_ALERT_HOME", Path(__file__).resolve().parents[2])).resolve()
 PARAMS_PATH = PROJECT_ROOT / "params.yaml"
 
 RAW_DATA_PATH = PROJECT_ROOT / "data" / "raw" / "CaseStudy_Exercise.xlsx"

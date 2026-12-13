@@ -299,3 +299,24 @@ the open list. A second tab lets anyone try a hypothetical patient; a third expl
 **Why two pieces instead of one.** The screen and the engine change for different reasons and at different
 speeds. Keeping them separate (but in one code repository) means each can be updated or scaled on its own,
 without the complexity of splitting the system into many small services.
+
+
+## Step 5 – Docker
+
+Full details: `docs/deployment.md`.
+
+| # | Decision | Why |
+|---|---|---|
+| 1 | **One Python image for pipeline and API**, different commands | Training and serving run identical code and library versions |
+| 2 | **Pipeline as a one-off compose service**; API waits for it to succeed | Training is separate from serving (the API never trains); the system comes up trained with one command |
+| 3 | Model and data shared through **read-only volumes** | API can't modify its inputs; a retrain replaces them cleanly |
+| 4 | **UI built in Node, served by nginx**, which also proxies `/api` | Small final image, one origin for the browser, no CORS in production |
+| 5 | **Non-root** containers, **healthchecks**, env-var config, **.dockerignore** | Production hygiene: least privilege, orchestrator-ready, same image everywhere, small images |
+| 6 | **Smoke test module inside the image** | Proves the containerised API works (`docker compose exec api ...`); reusable in CI |
+| 7 | `DRUG_A_ALERT_HOME` sets the project root | An installed package (site-packages) still finds params.yaml, data and models |
+
+### Step 5 in plain language
+Docker packages each part of the system with everything it needs, so it runs the same on any computer or
+server. `docker compose up --build` starts three boxes in order: one that prepares the data and trains the
+model then stops, the API that serves predictions (only once training succeeded), and the website (only once
+the API is healthy). A built-in check (`smoke_test`) proves the API works from inside its box.
