@@ -177,7 +177,7 @@ def test_invalid_action_rejected(client):
 
 
 def test_action_on_unknown_patient(client):
-    assert client.post("/api/v1/patients/999999/actions", json={"action": "acknowledged"}).status_code == 404
+    assert client.post("/api/v1/patients/999999/actions", json={"action": "acknowledged", "user": "Dr Rao"}).status_code == 404
 
 
 # ------------------------------ reference --------------------------------- #
@@ -215,3 +215,11 @@ def test_patient_detail_includes_eligibility(client):
     body = client.get("/api/v1/patients/1").json()
     e = body["prediction"]["eligibility"]
     assert e["age"] == body["features"]["age"] and e["min_age"] == 12
+
+
+def test_action_requires_a_reviewer_name(client):
+    """No silent 'demo.user': an action without a real name is rejected."""
+    r = client.post("/api/v1/patients/1/actions", json={"action": "acknowledged"})
+    assert r.status_code == 422 and r.json()["detail"][0]["loc"][-1] == "user"
+    assert client.post("/api/v1/patients/1/actions",
+                       json={"action": "acknowledged", "user": "    "}).status_code == 422

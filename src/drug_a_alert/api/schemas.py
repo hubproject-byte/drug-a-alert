@@ -94,10 +94,12 @@ class ActionType(str, Enum):
 
 
 class ActionRequest(BaseModel):
-    model_config = ConfigDict(extra="forbid")
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
     action: ActionType
     reason: str | None = Field(None, max_length=500)
-    user: str = Field("demo.user", min_length=1, max_length=100)
+    # Demo: the reviewer's name, entered once in the UI. Production: taken from the
+    # authenticated identity (SSO token) by the API, never from the request body.
+    user: str = Field(min_length=2, max_length=100, description="Who recorded the action")
 
 
 # --------------------------------------------------------------------------- #
