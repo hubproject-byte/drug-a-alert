@@ -9,28 +9,28 @@ const NEEDS_REASON: ActionType[] = ["not_appropriate", "dismissed"];
 interface Props {
   patientId: number;
   history: Action[];
+  reviewer: string | null;
   onRecorded: () => void;
 }
 
 /** Record what happened with the alert. Feeds the feedback loop for the next model. */
-export function ActionForm({ patientId, history, onRecorded }: Props) {
+export function ActionForm({ patientId, history, reviewer, onRecorded }: Props) {
   const [choice, setChoice] = useState<ActionType | null>(null);
   const [reason, setReason] = useState("");
-  const [user, setUser] = useState("demo.user");
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [saved, setSaved] = useState<string | null>(null);
 
   const reasonRequired = choice !== null && NEEDS_REASON.includes(choice);
-  const canSave = choice !== null && user.trim() !== "" && (!reasonRequired || reason.trim() !== "");
+  const canSave = choice !== null && reviewer !== null && (!reasonRequired || reason.trim() !== "");
 
   async function save(e: React.FormEvent) {
     e.preventDefault();
-    if (!choice || !canSave) return;
+    if (!choice || !canSave || !reviewer) return;
     setSaving(true);
     setError(null);
     try {
-      await api.recordAction(patientId, choice, reason.trim(), user.trim());
+      await api.recordAction(patientId, choice, reason.trim(), reviewer);
       setSaved(ACTION_LABELS[choice]);
       setChoice(null);
       setReason("");
@@ -79,15 +79,16 @@ export function ActionForm({ patientId, history, onRecorded }: Props) {
               placeholder={reasonRequired ? "Why isn't Drug A right for this patient?" : "Add a note"}
             />
           </label>
-          <label className="user-field">
-            Recorded by
-            <input value={user} onChange={(e) => setUser(e.target.value)} maxLength={100} />
-          </label>
         </div>
         <div className="action-submit">
           <button type="submit" className="primary" disabled={!canSave || saving}>
             {saving ? "Recording…" : "Record action"}
           </button>
+          {reviewer ? (
+            <span className="muted small">Recorded as {reviewer}</span>
+          ) : (
+            <span className="error-text">Sign in at the top of the page to record actions.</span>
+          )}
           {saved && <span className="ok-text" role="status">Recorded: {saved}</span>}
           {error && <span className="error-text" role="alert">{error}</span>}
         </div>

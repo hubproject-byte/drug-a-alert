@@ -1,9 +1,11 @@
 import { useCallback, useEffect, useState } from "react";
 import { ModelPage } from "./components/ModelPage";
 import { PatientPanel } from "./components/PatientPanel";
+import { ReviewerBadge } from "./components/ReviewerBadge";
 import { ScorePatient } from "./components/ScorePatient";
 import { Worklist } from "./components/Worklist";
 import { api, ApiError } from "./lib/api";
+import { loadReviewer, saveReviewer } from "./lib/reviewer";
 import type { Options, Stats } from "./lib/types";
 
 type Tab = "worklist" | "score" | "model";
@@ -18,6 +20,12 @@ export default function App() {
   const [find, setFind] = useState("");
   const [findError, setFindError] = useState<string | null>(null);
   const [apiDown, setApiDown] = useState<string | null>(null);
+  const [reviewer, setReviewer] = useState<string | null>(() => loadReviewer());
+
+  const changeReviewer = (name: string | null) => {
+    saveReviewer(name);
+    setReviewer(name);
+  };
 
   const loadStats = useCallback(() => {
     api.stats().then((s) => { setStats(s); setApiDown(null); })
@@ -65,6 +73,8 @@ export default function App() {
             ) : apiDown ? "" : "Loading…"}
           </p>
         </div>
+        <div className="topbar-right">
+        <ReviewerBadge reviewer={reviewer} onChange={changeReviewer} />
         <form className="find" onSubmit={findPatient} role="search">
           <label htmlFor="find-id">Find patient</label>
           <input id="find-id" inputMode="numeric" placeholder="Patient ID" value={find}
@@ -72,6 +82,7 @@ export default function App() {
           <button type="submit">Open</button>
           {findError && <span id="find-error" className="error-text">{findError}</span>}
         </form>
+        </div>
       </header>
 
       <nav className="tabs" aria-label="Sections">
@@ -93,7 +104,7 @@ export default function App() {
         {tab === "worklist" && (
           <div className="split">
             <Worklist options={options} selectedId={selected} onSelect={setSelected} refreshKey={refreshKey} />
-            <PatientPanel patientId={selected} onChanged={() => { setRefreshKey((k) => k + 1); loadStats(); }} />
+            <PatientPanel patientId={selected} reviewer={reviewer} onChanged={() => { setRefreshKey((k) => k + 1); loadStats(); }} />
           </div>
         )}
         {tab === "score" && <ScorePatient options={options} />}

@@ -9,10 +9,11 @@ import { PatientFacts } from "./PatientFacts";
 
 interface Props {
   patientId: number | null;
+  reviewer: string | null;
   onChanged: () => void;
 }
 
-export function PatientPanel({ patientId, onChanged }: Props) {
+export function PatientPanel({ patientId, reviewer, onChanged }: Props) {
   const [patient, setPatient] = useState<PatientDetail | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [version, setVersion] = useState(0);
@@ -62,6 +63,7 @@ export function PatientPanel({ patientId, onChanged }: Props) {
       <ActionForm
         patientId={patient.patient_id}
         history={patient.actions}
+        reviewer={reviewer}
         onRecorded={() => {
           setVersion((v) => v + 1);
           onChanged();

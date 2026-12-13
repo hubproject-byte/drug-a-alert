@@ -92,6 +92,11 @@ label { display: flex; flex-direction: column; gap: 0.25rem; font-size: var(--fs
 .counts { margin: 0.35rem 0 0; color: var(--muted); font-size: var(--fs-sm); }
 .counts strong { color: var(--low); font-size: var(--fs-md); }
 .sep { display: inline-block; width: 1px; height: 0.9em; background: var(--rule-strong); margin: 0 0.7rem; vertical-align: middle; }
+.topbar-right { display: flex; flex-direction: column; align-items: flex-end; gap: 0.6rem; }
+.reviewer { display: flex; align-items: center; gap: 0.5rem; font-size: var(--fs-sm); flex-wrap: wrap; justify-content: flex-end; }
+.reviewer strong { color: var(--ink); }
+.reviewer-form input { width: 12rem; }
+.link-button { border: 0; background: none; padding: 0; color: var(--focus); text-decoration: underline; text-underline-offset: 2px; font-size: var(--fs-sm); }
 .find { display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap; }
 .find label { font-size: var(--fs-sm); }
 .find input { width: 9rem; }
@@ -211,7 +216,7 @@ fieldset { border: 0; margin: 0; padding: 0; }
 }
 .choice input { margin: 0; accent-color: var(--ink); }
 .choice.is-on { border-color: var(--ink); background: var(--tint); font-weight: 600; }
-.action-fields { display: grid; grid-template-columns: 2fr 1fr; gap: 0.75rem; margin-top: 0.75rem; }
+.action-fields { margin-top: 0.75rem; }
 .action-fields textarea { resize: vertical; }
 .action-submit { display: flex; align-items: center; gap: 0.75rem; flex-wrap: wrap; margin-top: 0.75rem; }
 .history { margin-top: 1rem; }
@@ -249,6 +254,8 @@ fieldset { border: 0; margin: 0; padding: 0; }
   .app { padding: 1rem; }
   .drivers-grid, .form-grid, .action-fields { grid-template-columns: 1fr; }
   .find { width: 100%; }
+  .topbar-right { align-items: stretch; width: 100%; }
+  .reviewer { justify-content: flex-start; }
 }
 @media (prefers-reduced-motion: reduce) {
   * { transition: none !important; animation: none !important; }

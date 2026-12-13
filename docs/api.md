@@ -105,8 +105,13 @@ Returns `{total, limit, offset, items: [{patient_id, diagnosis_date, age, locati
 {"action": "not_appropriate", "reason": "Severe renal impairment", "user": "dr.smith"}
 ```
 
-`action` ∈ `acknowledged`, `prescribed`, `not_appropriate`, `patient_declined`, `dismissed`. Stored with the
-model version and the likelihood at that moment (201 Created). The patient's status becomes the latest action.
+`action` ∈ `acknowledged`, `prescribed`, `not_appropriate`, `patient_declined`, `dismissed`. `user` is
+required (2+ characters, whitespace trimmed) — there is no default. Stored with the model version and the
+likelihood at that moment (201 Created). The patient's status becomes the latest action.
+
+> **Identity.** In this demo the UI asks for the reviewer's name once and sends it. In production the API takes
+> the user from the authenticated identity (hospital SSO token via the API gateway) and ignores any name in the
+> body, so the audit trail cannot be spoofed.
 
 ## Status codes
 
