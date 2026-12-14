@@ -78,7 +78,7 @@ jobs:
           print("Model quality gate passed")
           EOF
       - name: Upload model report
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: model-report
           path: |
