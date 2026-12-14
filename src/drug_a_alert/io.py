@@ -5,6 +5,7 @@ Stages hand data to each other through Parquet files, not CSV:
 - files are compressed and columnar (fast to read a few columns of a big table);
 - the same format works locally, on S3/GCS, and in Spark/DuckDB/Snowflake.
 """
+
 import logging
 from pathlib import Path
 
@@ -25,7 +26,6 @@ def read_table(path: Path, produced_by: str) -> pd.DataFrame:
     path = Path(path)
     if not path.exists():
         raise FileNotFoundError(
-            f"{path} not found. Run the '{produced_by}' stage first: "
-            f"python -m drug_a_alert.pipeline {produced_by}"
+            f"{path} not found. Run the '{produced_by}' stage first: python -m drug_a_alert.pipeline {produced_by}"
         )
     return pd.read_parquet(path)

@@ -5,6 +5,7 @@ Two kinds of settings live here:
 - Business rules and feature parameters, loaded from params.yaml so they can be
   changed and reviewed without touching code.
 """
+
 import os
 from dataclasses import dataclass, field
 from functools import lru_cache
@@ -22,11 +23,11 @@ PROJECT_ROOT = Path(os.getenv("DRUG_A_ALERT_HOME", Path(__file__).resolve().pare
 PARAMS_PATH = PROJECT_ROOT / "params.yaml"
 
 RAW_DATA_PATH = PROJECT_ROOT / "data" / "raw" / "CaseStudy_Exercise.xlsx"
-INTERIM_DIR = PROJECT_ROOT / "data" / "interim"      # cleaned tables (stage 1 output)
+INTERIM_DIR = PROJECT_ROOT / "data" / "interim"  # cleaned tables (stage 1 output)
 PROCESSED_DIR = PROJECT_ROOT / "data" / "processed"  # model_table (stage 2 output)
-DELIVERABLES_DIR = PROJECT_ROOT / "deliverables"     # committed outputs, e.g. model_table.csv
-MODELS_DIR = PROJECT_ROOT / "models"                 # trained model artifacts (stage 3 output)
-REPORTS_DIR = PROJECT_ROOT / "reports"               # metrics, figures, model report
+DELIVERABLES_DIR = PROJECT_ROOT / "deliverables"  # committed outputs, e.g. model_table.csv
+MODELS_DIR = PROJECT_ROOT / "models"  # trained model artifacts (stage 3 output)
+REPORTS_DIR = PROJECT_ROOT / "reports"  # metrics, figures, model report
 
 # --------------------------------------------------------------------------- #
 # Data contract (from the Data Dictionary sheet)

@@ -9,6 +9,7 @@ re-implemented elsewhere.
 Scoring = likelihood of treatment (model) + eligibility (business rule) +
 alert decision + plain-language reasons.
 """
+
 from __future__ import annotations
 
 import logging
@@ -64,7 +65,7 @@ class AlertModel:
     categorical_features: list[str]
     numeric_features: list[str]
     threshold: float
-    reference_values: dict          # "typical patient" values used for explanations
+    reference_values: dict  # "typical patient" values used for explanations
     metadata: dict = field(default_factory=dict)
 
     # ------------------------------------------------------------------ #
@@ -110,9 +111,9 @@ class AlertModel:
         # Build all what-if rows at once: n patients x k features
         variants = pd.concat([X] * len(cols), ignore_index=True)
         for i, col in enumerate(cols):
-            variants.loc[i * n:(i + 1) * n - 1, col] = self.reference_values[col]
+            variants.loc[i * n : (i + 1) * n - 1, col] = self.reference_values[col]
         alt = self.pipeline.predict_proba(variants)[:, 1].reshape(len(cols), n)
-        effects = base[None, :] - alt                     # shape (k, n)
+        effects = base[None, :] - alt  # shape (k, n)
 
         results = []
         for j in range(n):
@@ -121,12 +122,14 @@ class AlertModel:
                 effect = float(effects[i, j])
                 if abs(effect) < 1e-4:
                     continue
-                drivers.append({
-                    "feature": col,
-                    "label": FEATURE_LABELS.get(col, col),
-                    "value": _display_value(col, X.at[j, col]),
-                    "effect": round(effect, 4),   # change in likelihood vs typical (−0.05 = −5 pts)
-                })
+                drivers.append(
+                    {
+                        "feature": col,
+                        "label": FEATURE_LABELS.get(col, col),
+                        "value": _display_value(col, X.at[j, col]),
+                        "effect": round(effect, 4),  # change in likelihood vs typical (−0.05 = −5 pts)
+                    }
+                )
             lowering = sorted([d for d in drivers if d["effect"] < 0], key=lambda d: d["effect"])
             raising = sorted([d for d in drivers if d["effect"] > 0], key=lambda d: -d["effect"])
             results.append({"lowers_likelihood": lowering[:top_n], "raises_likelihood": raising[:top_n]})
@@ -142,13 +145,17 @@ class AlertModel:
             raise ValueError("features must include IS_ELIGIBLE (from build_features)")
         likelihood = self.predict_likelihood(features)
         eligible = features["IS_ELIGIBLE"].astype(int).to_numpy() == 1
-        out = pd.DataFrame({
-            "PATIENT_ID": features["PATIENT_ID"].to_numpy() if "PATIENT_ID" in features else np.arange(len(features)),
-            "likelihood_of_treatment": np.round(likelihood, 4),
-            "is_eligible": eligible,
-            "alert": eligible & (likelihood < self.threshold),
-            "model_version": self.version,
-        })
+        out = pd.DataFrame(
+            {
+                "PATIENT_ID": features["PATIENT_ID"].to_numpy()
+                if "PATIENT_ID" in features
+                else np.arange(len(features)),
+                "likelihood_of_treatment": np.round(likelihood, 4),
+                "is_eligible": eligible,
+                "alert": eligible & (likelihood < self.threshold),
+                "model_version": self.version,
+            }
+        )
         if not eligible.all():
             logger.debug("%d patients not eligible; scored but never alerted", (~eligible).sum())
         if explain:
@@ -165,12 +172,10 @@ class AlertModel:
         logger.info("saved model %s to %s", self.version, path)
 
     @staticmethod
-    def load(path: Path) -> "AlertModel":
+    def load(path: Path) -> AlertModel:
         path = Path(path)
         if not path.exists():
-            raise FileNotFoundError(
-                f"Model not found at {path}. Train it first: python -m drug_a_alert.pipeline train"
-            )
+            raise FileNotFoundError(f"Model not found at {path}. Train it first: python -m drug_a_alert.pipeline train")
         model = joblib.load(path)
         if not isinstance(model, AlertModel):
             raise TypeError(f"{path} does not contain an AlertModel")

@@ -1,5 +1,7 @@
 # Drug A Alert
 
+[![CI](https://github.com/hubproject-byte/drug-a-alert/actions/workflows/ci.yml/badge.svg)](https://github.com/hubproject-byte/drug-a-alert/actions/workflows/ci.yml)
+
 EMR alert that flags patients diagnosed with Disease X who are **eligible for Drug A but unlikely to be
 treated**, so the doctor can act at the point of diagnosis.
 
@@ -141,4 +143,17 @@ Two images (API + pipeline in Python; UI on nginx) orchestrated by `docker-compo
 job trains the model into a shared volume, the `api` starts once it succeeds, the `ui` once the API is healthy.
 Non-root containers, healthchecks, environment-variable configuration, persistent action store.
 See [`docs/deployment.md`](docs/deployment.md) for commands, volumes and the path to production.
+## CI/CD
+
+Every pull request runs four GitHub Actions jobs — **backend** (ruff lint/format, 57 tests, coverage ≥ 75%),
+**pipeline** (full training run + model quality gate: ROC-AUC ≥ 0.65, alert precision ≥ 85%), **frontend**
+(typecheck, tests, build) — and then **containers** (build the real images, start the stack, run the 11-check
+smoke test). Verified images from `main` are pushed to ghcr.io tagged with the commit SHA. Dependabot keeps
+dependencies current. See [`docs/ci-cd.md`](docs/ci-cd.md).
+
+```bash
+ruff check . && ruff format --check .    # same lint/format rules as CI
+pytest --cov                             # tests + coverage
+```
+
 ## Versioning & team practices *(coming — Steps 6–7)*

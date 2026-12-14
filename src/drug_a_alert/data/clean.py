@@ -4,6 +4,7 @@ Each function cleans one table and is pure (DataFrame in -> DataFrame out), so i
 can be unit-tested in isolation and reused unchanged in batch and real-time code.
 File reading/writing lives in drug_a_alert.pipeline, not here.
 """
+
 import logging
 
 import pandas as pd
@@ -57,9 +58,7 @@ def clean_fact_txn(df: pd.DataFrame) -> pd.DataFrame:
         df = df[df["TXN_DT"].notna()]
 
     df["PHYSICIAN_ID"] = df["PHYSICIAN_ID"].astype("Int64")
-    df["TXN_LOCATION_TYPE"] = (
-        df["TXN_LOCATION_TYPE"].fillna(config.UNKNOWN).replace("UNASSIGNED", config.UNKNOWN)
-    )
+    df["TXN_LOCATION_TYPE"] = df["TXN_LOCATION_TYPE"].fillna(config.UNKNOWN).replace("UNASSIGNED", config.UNKNOWN)
 
     before = len(df)
     df = df.drop_duplicates().reset_index(drop=True)
@@ -143,6 +142,10 @@ def clean_all(raw: RawTables) -> RawTables:
 
     logger.info(
         "clean: fact_txn %d -> %d rows (%d duplicates removed), %d patients, %d physicians",
-        len(raw.fact_txn), len(fact), len(raw.fact_txn) - len(fact), len(patients), len(physicians),
+        len(raw.fact_txn),
+        len(fact),
+        len(raw.fact_txn) - len(fact),
+        len(patients),
+        len(physicians),
     )
     return RawTables(fact_txn=fact, dim_patient=patients, dim_physician=physicians)

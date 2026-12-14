@@ -1,0 +1,165 @@
+# Continuous integration: every pull request and every push to main must pass
+# all jobs before it can be merged (enforced with branch protection on main).
+#
+#   backend  ─┐
+#   frontend ─┼─> containers (build real images, run pipeline + API + UI, smoke test)
+#   pipeline ─┘
+#
+# On main, the verified images are pushed to GitHub Container Registry (ghcr.io)
+# tagged with the commit SHA — the artifact a deployment would promote.
+
+name: CI
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  backend:
+    name: Backend — lint, format, tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - name: Install
+        run: pip install -e ".[dev]"
+      - name: Lint (ruff)
+        run: ruff check --output-format=github .
+      - name: Format check (ruff)
+        run: ruff format --check .
+      - name: Unit + API tests with coverage gate
+        # FutureWarning = a library change that WILL break us (e.g. scikit-learn's C -> alpha): fail now
+        run: pytest -q --cov --cov-report=term --cov-fail-under=75 -W error::FutureWarning
+
+  pipeline:
+    name: Pipeline — clean, features, train, evaluation gate
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: pip install -e .
+      - name: Run full pipeline on the case-study data
+        run: python -m drug_a_alert.pipeline all
+      - name: Model quality gate
+        # Fails the build if a change makes the model worse than agreed minimums.
+        run: |
+          python - <<'EOF'
+          import json, sys
+          m = json.load(open("reports/metrics.json"))
+          champ = m["champion"]
+          auc = m["holdout"][champ]["roc_auc"]
+          precision = m["alert_at_threshold"]["alert_precision"]
+          print(f"champion={champ} holdout ROC-AUC={auc:.3f} alert precision={precision:.1%}")
+          failures = []
+          if auc < 0.65:
+              failures.append(f"ROC-AUC {auc:.3f} < 0.65")
+          if precision < 0.85:
+              failures.append(f"alert precision {precision:.1%} < 85%")
+          if failures:
+              sys.exit("Model quality gate failed: " + "; ".join(failures))
+          print("Model quality gate passed")
+          EOF
+      - name: Upload model report
+        uses: actions/upload-artifact@v4
+        with:
+          name: model-report
+          path: |
+            reports/
+            models/metadata.json
+            deliverables/model_table.csv
+
+  frontend:
+    name: Frontend — typecheck, tests, build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm ci --no-audit --no-fund
+      - name: Typecheck
+        run: npm run typecheck
+      - name: Tests (Vitest)
+        run: npm test
+      - name: Production build
+        run: npm run build
+
+  containers:
+    name: Containers — build, run, smoke test
+    needs: [backend, pipeline, frontend]
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build images
+        run: docker compose build
+      - name: Start pipeline, API and UI
+        run: |
+          docker compose up -d
+          # The pipeline trains first; wait until the API and UI report healthy (max 3 min)
+          for i in $(seq 1 60); do
+            if curl -fsS http://localhost:8000/health | grep -q '"status":"ok"' \
+               && curl -fsS -o /dev/null http://localhost:8080/; then
+              echo "Services healthy after $((i * 3))s"; docker compose ps; exit 0
+            fi
+            sleep 3
+          done
+          echo "Services did not become healthy in time"; docker compose ps; exit 1
+      - name: Smoke test inside the API container
+        run: docker compose exec -T api python -m drug_a_alert.api.smoke_test
+      - name: UI is served and proxies the API
+        run: |
+          curl -fsS http://localhost:8080/ | grep -q "Drug A treatment-gap alerts"
+          curl -fsS http://localhost:8080/health | grep -q '"status":"ok"'
+          echo "UI and proxy OK"
+      - name: Show logs on failure
+        if: failure()
+        run: docker compose logs --no-color
+      - name: Stop
+        if: always()
+        run: docker compose down -v
+
+      - name: Log in to GitHub Container Registry
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Push images tagged with the commit SHA
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        run: |
+          OWNER=$(echo "${{ github.repository_owner }}" | tr '[:upper:]' '[:lower:]')
+          for img in api ui; do
+            docker tag drug-a-alert-$img:latest ghcr.io/$OWNER/drug-a-alert-$img:${{ github.sha }}
+            docker tag drug-a-alert-$img:latest ghcr.io/$OWNER/drug-a-alert-$img:latest
+            docker push ghcr.io/$OWNER/drug-a-alert-$img:${{ github.sha }}
+            docker push ghcr.io/$OWNER/drug-a-alert-$img:latest
+          done

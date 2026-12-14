@@ -1,4 +1,5 @@
 """Unit tests for Step 2 (model_table). Run with: pytest"""
+
 import pandas as pd
 import pytest
 
@@ -7,35 +8,48 @@ from drug_a_alert.features.build_model_table import build_model_table
 
 
 def ev(pid, date, ttype, desc, phys=10.0, loc="OFFICE", ins="COMMERCIAL"):
-    return {"TXN_DT": date, "PATIENT_ID": pid, "PHYSICIAN_ID": phys,
-            "TXN_LOCATION_TYPE": loc, "INSURANCE_TYPE": ins,
-            "TXN_TYPE": ttype, "TXN_DESC": desc}
+    return {
+        "TXN_DT": date,
+        "PATIENT_ID": pid,
+        "PHYSICIAN_ID": phys,
+        "TXN_LOCATION_TYPE": loc,
+        "INSURANCE_TYPE": ins,
+        "TXN_TYPE": ttype,
+        "TXN_DESC": desc,
+    }
 
 
 def _inputs():
-    fact = clean_fact_txn(pd.DataFrame([
-        # Patient 1: 70 y/o, diabetic, two diagnoses, treated
-        ev(1, "2022-06-10", "CONDITIONS", "DISEASE_X"),
-        ev(1, "2022-06-20", "CONDITIONS", "DISEASE_X", phys=20.0),
-        ev(1, "2021-01-01", "CONDITIONS", "DIABETES"),
-        ev(1, "2022-06-08", "SYMPTOMS", "COUGH"),
-        ev(1, "2022-06-11", "TREATMENTS", "DRUG A"),
-        # Patient 2: 40 y/o, condition recorded only AFTER diagnosis (must be ignored)
-        ev(2, "2022-06-15", "CONDITIONS", "DISEASE_X", phys=None),
-        ev(2, "2022-06-17", "CONDITIONS", "DISEASE_X", phys=20.0),
-        ev(2, "2022-06-30", "CONDITIONS", "OBESITY"),
-        ev(2, "2022-01-01", "SYMPTOMS", "FEVER"),            # too old for the episode
-        ev(2, "2022-05-01", "CONTRAINDICATIONS", "LOW_CONTRAINDICATION"),
-        ev(2, "2022-05-02", "CONTRAINDICATIONS", "HIGH_CONTRAINDICATION"),
-        # Patient 3: 8 y/o with diabetes -> high risk but too young
-        ev(3, "2022-06-01", "CONDITIONS", "DISEASE_X"),
-        ev(3, "2022-05-01", "CONDITIONS", "DIABETES"),
-    ]))
-    patients = pd.DataFrame({"PATIENT_ID": [1, 2, 3], "BIRTH_YEAR": [1952, 1982, 2014],
-                             "GENDER": ["F", "M", "F"]})
-    physicians = pd.DataFrame({"PHYSICIAN_ID": pd.array([10, 20], dtype="Int64"),
-                               "STATE": ["TX", "CA"],
-                               "PHYSICIAN_TYPE": ["FAMILY MEDICINE", "EMERGENCY MEDICINE"]})
+    fact = clean_fact_txn(
+        pd.DataFrame(
+            [
+                # Patient 1: 70 y/o, diabetic, two diagnoses, treated
+                ev(1, "2022-06-10", "CONDITIONS", "DISEASE_X"),
+                ev(1, "2022-06-20", "CONDITIONS", "DISEASE_X", phys=20.0),
+                ev(1, "2021-01-01", "CONDITIONS", "DIABETES"),
+                ev(1, "2022-06-08", "SYMPTOMS", "COUGH"),
+                ev(1, "2022-06-11", "TREATMENTS", "DRUG A"),
+                # Patient 2: 40 y/o, condition recorded only AFTER diagnosis (must be ignored)
+                ev(2, "2022-06-15", "CONDITIONS", "DISEASE_X", phys=None),
+                ev(2, "2022-06-17", "CONDITIONS", "DISEASE_X", phys=20.0),
+                ev(2, "2022-06-30", "CONDITIONS", "OBESITY"),
+                ev(2, "2022-01-01", "SYMPTOMS", "FEVER"),  # too old for the episode
+                ev(2, "2022-05-01", "CONTRAINDICATIONS", "LOW_CONTRAINDICATION"),
+                ev(2, "2022-05-02", "CONTRAINDICATIONS", "HIGH_CONTRAINDICATION"),
+                # Patient 3: 8 y/o with diabetes -> high risk but too young
+                ev(3, "2022-06-01", "CONDITIONS", "DISEASE_X"),
+                ev(3, "2022-05-01", "CONDITIONS", "DIABETES"),
+            ]
+        )
+    )
+    patients = pd.DataFrame({"PATIENT_ID": [1, 2, 3], "BIRTH_YEAR": [1952, 1982, 2014], "GENDER": ["F", "M", "F"]})
+    physicians = pd.DataFrame(
+        {
+            "PHYSICIAN_ID": pd.array([10, 20], dtype="Int64"),
+            "STATE": ["TX", "CA"],
+            "PHYSICIAN_TYPE": ["FAMILY MEDICINE", "EMERGENCY MEDICINE"],
+        }
+    )
     return fact, patients, physicians
 
 
@@ -77,7 +91,7 @@ def test_physician_falls_back_to_later_diagnosis(table):
 def test_symptom_window(table):
     assert table.loc[1, "NUM_SYMPTOMS"] == 1
     assert table.loc[1, "DAYS_SYMPTOM_TO_DX"] == 2
-    assert table.loc[2, "NUM_SYMPTOMS"] == 0          # fever was months earlier
+    assert table.loc[2, "NUM_SYMPTOMS"] == 0  # fever was months earlier
     assert table.loc[2, "DAYS_SYMPTOM_TO_DX"] == -1
 
 
@@ -86,10 +100,10 @@ def test_contraindication_takes_highest_level(table):
 
 
 def test_eligibility_rule(table):
-    assert table.loc[1, "IS_ELIGIBLE"] == 1   # 70 and diabetic
-    assert table.loc[2, "IS_ELIGIBLE"] == 0   # 40, no conditions before diagnosis
+    assert table.loc[1, "IS_ELIGIBLE"] == 1  # 70 and diabetic
+    assert table.loc[2, "IS_ELIGIBLE"] == 0  # 40, no conditions before diagnosis
     assert table.loc[3, "IS_HIGH_RISK"] == 1  # diabetic...
-    assert table.loc[3, "IS_ELIGIBLE"] == 0   # ...but under 12
+    assert table.loc[3, "IS_ELIGIBLE"] == 0  # ...but under 12
 
 
 def test_single_patient_features_match_batch(table):
@@ -100,9 +114,7 @@ def test_single_patient_features_match_batch(table):
     fact, patients, physicians = _inputs()
     one = build_features(fact[fact["PATIENT_ID"] == 1], patients, physicians).set_index("PATIENT_ID")
     batch = table.drop(columns="TARGET")
-    pd.testing.assert_series_equal(
-        one.loc[1, batch.columns], batch.loc[1], check_names=False
-    )
+    pd.testing.assert_series_equal(one.loc[1, batch.columns], batch.loc[1], check_names=False)
 
 
 def test_rule_change_in_params_changes_eligibility(table):
@@ -112,10 +124,10 @@ def test_rule_change_in_params_changes_eligibility(table):
     from drug_a_alert.config import load_params
 
     p = load_params()
-    assert table.loc[3, "IS_ELIGIBLE"] == 0                       # 8 y/o, default min_age 12
+    assert table.loc[3, "IS_ELIGIBLE"] == 0  # 8 y/o, default min_age 12
     lowered = replace(p, eligibility=replace(p.eligibility, min_age=5))
     t = build_model_table(*_inputs(), lowered).set_index("PATIENT_ID")
-    assert t.loc[3, "IS_ELIGIBLE"] == 1                           # same data, new rule
+    assert t.loc[3, "IS_ELIGIBLE"] == 1  # same data, new rule
 
 
 def test_single_patient_with_no_records_of_any_type_is_clean():

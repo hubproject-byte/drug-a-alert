@@ -9,6 +9,7 @@ Two kinds of signal, exposed at GET /metrics:
 In production these counters would be exported to Prometheus/Grafana or a
 cloud monitoring service; the measurement points stay the same.
 """
+
 from __future__ import annotations
 
 import threading
@@ -41,8 +42,11 @@ class Metrics:
     def snapshot(self, training_reference: dict | None = None) -> dict:
         with self._lock:
             routes = {
-                r: {"requests": n, "errors": self.errors.get(r, 0),
-                    "avg_latency_ms": round(self.latency_ms_total[r] / n, 2)}
+                r: {
+                    "requests": n,
+                    "errors": self.errors.get(r, 0),
+                    "avg_latency_ms": round(self.latency_ms_total[r] / n, 2),
+                }
                 for r, n in self.requests.items()
             }
             model = {

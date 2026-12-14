@@ -12,6 +12,7 @@ Metric choices — why these, for this problem:
 - Alert threshold table: translates the model into the business decision —
   how many alerts, how many are correct, how many untreated patients we reach.
 """
+
 from __future__ import annotations
 
 import logging
@@ -71,14 +72,16 @@ def alert_threshold_table(y: np.ndarray, p: np.ndarray, thresholds=DEFAULT_THRES
     for t in thresholds:
         alert = p < t
         n_alert = int(alert.sum())
-        rows.append({
-            "threshold": t,
-            "alerts": n_alert,
-            "alert_rate": n_alert / len(y),
-            "alert_precision": float(untreated[alert].mean()) if n_alert else np.nan,
-            "untreated_coverage": float((alert & untreated).sum() / untreated.sum()),
-            "treated_alerted": int((alert & ~untreated).sum()),
-        })
+        rows.append(
+            {
+                "threshold": t,
+                "alerts": n_alert,
+                "alert_rate": n_alert / len(y),
+                "alert_precision": float(untreated[alert].mean()) if n_alert else np.nan,
+                "untreated_coverage": float((alert & untreated).sum() / untreated.sum()),
+                "treated_alerted": int((alert & ~untreated).sum()),
+            }
+        )
     return pd.DataFrame(rows)
 
 
@@ -95,11 +98,9 @@ def decile_table(y: np.ndarray, p: np.ndarray) -> pd.DataFrame:
 def feature_importance(pipeline, X: pd.DataFrame, y: np.ndarray, random_state: int = 42) -> pd.DataFrame:
     """Permutation importance on held-out data: how much ROC-AUC drops when a
     feature's values are shuffled. Model-agnostic and measured on unseen data."""
-    r = permutation_importance(pipeline, X, y, scoring="roc_auc", n_repeats=20,
-                               random_state=random_state, n_jobs=1)
+    r = permutation_importance(pipeline, X, y, scoring="roc_auc", n_repeats=20, random_state=random_state, n_jobs=1)
     return (
-        pd.DataFrame({"feature": X.columns, "auc_drop_mean": r.importances_mean,
-                      "auc_drop_std": r.importances_std})
+        pd.DataFrame({"feature": X.columns, "auc_drop_mean": r.importances_mean, "auc_drop_std": r.importances_std})
         .sort_values("auc_drop_mean", ascending=False)
         .reset_index(drop=True)
     )
@@ -123,6 +124,7 @@ def _style(ax, title: str, xlabel: str, ylabel: str):
 
 def save_figures(result, importance: pd.DataFrame, out_dir: Path, labels: dict) -> list[Path]:
     import matplotlib
+
     matplotlib.use("Agg")
     import matplotlib.pyplot as plt
 
@@ -157,8 +159,17 @@ def save_figures(result, importance: pd.DataFrame, out_dir: Path, labels: dict) 
     frac, mean_pred = calibration_curve(y, hf[f"pred_{champ}"], n_bins=8, strategy="quantile")
     fig, ax = plt.subplots(figsize=(5.4, 4.8))
     ax.plot([0, 0.6], [0, 0.6], color=TEXT_2, lw=1, ls="--", label="Perfectly calibrated")
-    ax.plot(mean_pred, frac, color=SERIES_COLORS[champ], lw=2, marker="o", ms=7,
-            markeredgecolor="white", markeredgewidth=2, label=labels[champ])
+    ax.plot(
+        mean_pred,
+        frac,
+        color=SERIES_COLORS[champ],
+        lw=2,
+        marker="o",
+        ms=7,
+        markeredgecolor="white",
+        markeredgewidth=2,
+        label=labels[champ],
+    )
     _style(ax, "Calibration — holdout", "Predicted likelihood of treatment", "Actual treated rate")
     ax.legend(frameon=False, fontsize=9, labelcolor=TEXT)
     fig.tight_layout()
@@ -169,10 +180,15 @@ def save_figures(result, importance: pd.DataFrame, out_dir: Path, labels: dict) 
     # 3. Permutation importance, champion
     imp = importance.head(12).iloc[::-1]
     fig, ax = plt.subplots(figsize=(7.5, 5))
-    ax.barh(imp["feature"], imp["auc_drop_mean"], xerr=imp["auc_drop_std"],
-            color=SERIES_COLORS[champ], height=0.6, error_kw={"ecolor": TEXT_2, "lw": 1})
-    _style(ax, f"What drives the prediction — {labels[champ]}",
-           "Drop in holdout ROC-AUC when feature is shuffled", "")
+    ax.barh(
+        imp["feature"],
+        imp["auc_drop_mean"],
+        xerr=imp["auc_drop_std"],
+        color=SERIES_COLORS[champ],
+        height=0.6,
+        error_kw={"ecolor": TEXT_2, "lw": 1},
+    )
+    _style(ax, f"What drives the prediction — {labels[champ]}", "Drop in holdout ROC-AUC when feature is shuffled", "")
     ax.grid(axis="y", visible=False)
     fig.tight_layout()
     paths.append(out_dir / "feature_importance.png")
@@ -180,15 +196,13 @@ def save_figures(result, importance: pd.DataFrame, out_dir: Path, labels: dict) 
     plt.close(fig)
 
     # 4. Alert trade-off, champion
-    tt = alert_threshold_table(y, hf[f"pred_{champ}"],
-                               thresholds=np.round(np.arange(0.04, 0.41, 0.01), 2))
+    tt = alert_threshold_table(y, hf[f"pred_{champ}"], thresholds=np.round(np.arange(0.04, 0.41, 0.01), 2))
     fig, ax = plt.subplots(figsize=(7.5, 4.6))
     ax.plot(tt["threshold"], tt["alert_precision"], color=BLUE, lw=2, label="Alerts that are truly untreated")
     ax.plot(tt["threshold"], tt["untreated_coverage"], color=ORANGE, lw=2, label="Untreated patients reached")
     ax.axhline(1 - y.mean(), color=TEXT_2, lw=1, ls="--", label=f"Alert everyone ({1 - y.mean():.0%} untreated)")
     ax.axvline(result.model.threshold, color=TEXT, lw=1, ls=":")
-    ax.text(result.model.threshold + 0.005, 0.05, f"chosen threshold {result.model.threshold}",
-            color=TEXT, fontsize=9)
+    ax.text(result.model.threshold + 0.005, 0.05, f"chosen threshold {result.model.threshold}", color=TEXT, fontsize=9)
     ax.set_ylim(0, 1.02)
     _style(ax, "Alert threshold trade-off — holdout", "Alert if likelihood of treatment is below", "Share")
     ax.legend(frameon=False, fontsize=9, labelcolor=TEXT, loc="center right")

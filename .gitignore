@@ -13,3 +13,6 @@ data/app/
 node_modules/
 frontend/dist/
 *.tsbuildinfo
+.coverage
+coverage.xml
+htmlcov/

@@ -2,6 +2,7 @@
 
 Uses a small synthetic model_table with a known signal so tests are fast and
 do not depend on the case-study file."""
+
 from dataclasses import replace
 
 import numpy as np
@@ -18,8 +19,12 @@ from drug_a_alert.models.train import GB, LR, choose_champion, select_population
 def params():
     p = load_params()
     # Tiny grids keep the test fast
-    small = replace(p.train, cv_folds=3, logistic_regression={"C": [1.0]},
-                    gradient_boosting={"max_depth": [2], "learning_rate": [0.1], "max_iter": [50]})
+    small = replace(
+        p.train,
+        cv_folds=3,
+        logistic_regression={"C": [1.0]},
+        gradient_boosting={"max_depth": [2], "learning_rate": [0.1], "max_iter": [50]},
+    )
     return replace(p, train=small)
 
 
@@ -27,24 +32,33 @@ def params():
 def table():
     rng = np.random.default_rng(0)
     n = 900
-    location = rng.choice(["OFFICE", "EMERGENCY ROOM - HOSPITAL", "INPATIENT HOSPITAL"], n, p=[.5, .3, .2])
+    location = rng.choice(["OFFICE", "EMERGENCY ROOM - HOSPITAL", "INPATIENT HOSPITAL"], n, p=[0.5, 0.3, 0.2])
     age = rng.integers(12, 90, n)
     logit = -1.4 + 1.2 * (location == "OFFICE") - 1.5 * (location == "INPATIENT HOSPITAL") + 0.02 * (age - 50)
     target = (rng.random(n) < 1 / (1 + np.exp(-logit))).astype(int)
-    df = pd.DataFrame({
-        "PATIENT_ID": np.arange(1, n + 1),
-        "TARGET": target,
-        "DISEASEX_DT": pd.Timestamp("2022-04-01") + pd.to_timedelta(rng.integers(0, 90, n), unit="D"),
-        "PATIENT_AGE": age,
-        "PATIENT_GENDER": rng.choice(["M", "F"], n),
-        "PHYSICIAN_TYPE": rng.choice(["FAMILY MEDICINE", "EMERGENCY MEDICINE"], n),
-        "PHYSICIAN_STATE": rng.choice(["CA", "TX", "NY"], n),
-        "LOCATION_TYPE": location,
-        "INSURANCE_TYPE": rng.choice(["COMMERCIAL", "MEDICARE"], n),
-        "IS_ELIGIBLE": (rng.random(n) < 0.8).astype(int),
-    })
-    for c in ["HAS_DIABETES", "HAS_HEART_DISEASE", "HAS_IMMUNOCOMPROMISED", "HAS_OBESITY",
-              "HAS_HYPERTENSION", "HAS_MENTAL_HEALTH_DISORDERS", "HAS_DIFFICULTY_BREATHING"]:
+    df = pd.DataFrame(
+        {
+            "PATIENT_ID": np.arange(1, n + 1),
+            "TARGET": target,
+            "DISEASEX_DT": pd.Timestamp("2022-04-01") + pd.to_timedelta(rng.integers(0, 90, n), unit="D"),
+            "PATIENT_AGE": age,
+            "PATIENT_GENDER": rng.choice(["M", "F"], n),
+            "PHYSICIAN_TYPE": rng.choice(["FAMILY MEDICINE", "EMERGENCY MEDICINE"], n),
+            "PHYSICIAN_STATE": rng.choice(["CA", "TX", "NY"], n),
+            "LOCATION_TYPE": location,
+            "INSURANCE_TYPE": rng.choice(["COMMERCIAL", "MEDICARE"], n),
+            "IS_ELIGIBLE": (rng.random(n) < 0.8).astype(int),
+        }
+    )
+    for c in [
+        "HAS_DIABETES",
+        "HAS_HEART_DISEASE",
+        "HAS_IMMUNOCOMPROMISED",
+        "HAS_OBESITY",
+        "HAS_HYPERTENSION",
+        "HAS_MENTAL_HEALTH_DISORDERS",
+        "HAS_DIFFICULTY_BREATHING",
+    ]:
         df[c] = rng.integers(0, 2, n)
     df["NUM_SYMPTOMS"] = rng.integers(0, 4, n)
     df["DAYS_SYMPTOM_TO_DX"] = rng.integers(-1, 10, n)
@@ -132,7 +146,7 @@ def test_threshold_table_arithmetic():
     y = np.array([0, 0, 0, 1, 1])
     p = np.array([0.05, 0.10, 0.40, 0.08, 0.50])
     row = alert_threshold_table(y, p, thresholds=(0.12,)).iloc[0]
-    assert row["alerts"] == 3                       # 0.05, 0.10, 0.08
+    assert row["alerts"] == 3  # 0.05, 0.10, 0.08
     assert row["alert_precision"] == pytest.approx(2 / 3)
     assert row["untreated_coverage"] == pytest.approx(2 / 3)
     assert row["treated_alerted"] == 1
@@ -150,7 +164,7 @@ def test_logistic_regression_works_on_old_and_new_sklearn():
     from drug_a_alert.models.train import LR_USES_ALPHA, _readable_params, logistic_regression
 
     with warnings.catch_warnings():
-        warnings.simplefilter("error")          # no deprecation warnings allowed
+        warnings.simplefilter("error")  # no deprecation warnings allowed
         lr = logistic_regression(C=0.5)
     params = lr.get_params()
     assert (params["alpha"] == 2.0) if LR_USES_ALPHA else (params["C"] == 0.5)

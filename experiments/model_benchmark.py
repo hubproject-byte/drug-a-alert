@@ -17,6 +17,7 @@ Run (after `python -m drug_a_alert.pipeline features`):
     python experiments/model_benchmark.py            # ~5–10 min on a laptop
 Writes reports/model_benchmark.md and reports/model_benchmark.json
 """
+
 from __future__ import annotations
 
 import json
@@ -46,12 +47,18 @@ SEED = 42
 
 
 def prep(p, scale: bool) -> ColumnTransformer:
-    return ColumnTransformer([
-        ("cat", OneHotEncoder(handle_unknown="infrequent_if_exist",
-                              min_frequency=p.train.min_category_count, sparse_output=False),
-         list(p.train.categorical_features)),
-        ("num", StandardScaler() if scale else "passthrough", list(p.train.numeric_features)),
-    ])
+    return ColumnTransformer(
+        [
+            (
+                "cat",
+                OneHotEncoder(
+                    handle_unknown="infrequent_if_exist", min_frequency=p.train.min_category_count, sparse_output=False
+                ),
+                list(p.train.categorical_features),
+            ),
+            ("num", StandardScaler() if scale else "passthrough", list(p.train.numeric_features)),
+        ]
+    )
 
 
 def model_space():
@@ -61,52 +68,74 @@ def model_space():
 
     return {
         "Logistic Regression": (
-            lambda a: logistic_regression(C=a["C"], max_iter=5000), True,
+            lambda a: logistic_regression(C=a["C"], max_iter=5000),
+            True,
             {"C": hp.loguniform("C", np.log(1e-3), np.log(100))},
         ),
         "Gradient Boosting (sklearn)": (
-            lambda a: HistGradientBoostingClassifier(random_state=SEED, **a), False,
-            {"learning_rate": hp.loguniform("learning_rate", np.log(0.01), np.log(0.3)),
-             "max_depth": scope.int(hp.quniform("max_depth", 2, 6, 1)),
-             "max_iter": scope.int(hp.quniform("max_iter", 50, 500, 25)),
-             "min_samples_leaf": scope.int(hp.quniform("min_samples_leaf", 10, 100, 5)),
-             "l2_regularization": hp.loguniform("l2_regularization", np.log(1e-4), np.log(10))},
+            lambda a: HistGradientBoostingClassifier(random_state=SEED, **a),
+            False,
+            {
+                "learning_rate": hp.loguniform("learning_rate", np.log(0.01), np.log(0.3)),
+                "max_depth": scope.int(hp.quniform("max_depth", 2, 6, 1)),
+                "max_iter": scope.int(hp.quniform("max_iter", 50, 500, 25)),
+                "min_samples_leaf": scope.int(hp.quniform("min_samples_leaf", 10, 100, 5)),
+                "l2_regularization": hp.loguniform("l2_regularization", np.log(1e-4), np.log(10)),
+            },
         ),
         "XGBoost": (
-            lambda a: XGBClassifier(random_state=SEED, n_jobs=2, eval_metric="logloss", **a), False,
-            {"learning_rate": hp.loguniform("learning_rate", np.log(0.01), np.log(0.3)),
-             "max_depth": scope.int(hp.quniform("max_depth", 2, 6, 1)),
-             "n_estimators": scope.int(hp.quniform("n_estimators", 50, 500, 25)),
-             "subsample": hp.uniform("subsample", 0.6, 1.0),
-             "colsample_bytree": hp.uniform("colsample_bytree", 0.5, 1.0),
-             "min_child_weight": hp.loguniform("min_child_weight", np.log(1), np.log(20)),
-             "reg_lambda": hp.loguniform("reg_lambda", np.log(1e-3), np.log(10))},
+            lambda a: XGBClassifier(random_state=SEED, n_jobs=2, eval_metric="logloss", **a),
+            False,
+            {
+                "learning_rate": hp.loguniform("learning_rate", np.log(0.01), np.log(0.3)),
+                "max_depth": scope.int(hp.quniform("max_depth", 2, 6, 1)),
+                "n_estimators": scope.int(hp.quniform("n_estimators", 50, 500, 25)),
+                "subsample": hp.uniform("subsample", 0.6, 1.0),
+                "colsample_bytree": hp.uniform("colsample_bytree", 0.5, 1.0),
+                "min_child_weight": hp.loguniform("min_child_weight", np.log(1), np.log(20)),
+                "reg_lambda": hp.loguniform("reg_lambda", np.log(1e-3), np.log(10)),
+            },
         ),
         "LightGBM": (
-            lambda a: LGBMClassifier(random_state=SEED, n_jobs=2, verbose=-1, **a), False,
-            {"learning_rate": hp.loguniform("learning_rate", np.log(0.01), np.log(0.3)),
-             "num_leaves": scope.int(hp.quniform("num_leaves", 4, 48, 2)),
-             "n_estimators": scope.int(hp.quniform("n_estimators", 50, 500, 25)),
-             "min_child_samples": scope.int(hp.quniform("min_child_samples", 10, 100, 5)),
-             "subsample": hp.uniform("subsample", 0.6, 1.0), "subsample_freq": 1,
-             "colsample_bytree": hp.uniform("colsample_bytree", 0.5, 1.0),
-             "reg_lambda": hp.loguniform("reg_lambda", np.log(1e-3), np.log(10))},
+            lambda a: LGBMClassifier(random_state=SEED, n_jobs=2, verbose=-1, **a),
+            False,
+            {
+                "learning_rate": hp.loguniform("learning_rate", np.log(0.01), np.log(0.3)),
+                "num_leaves": scope.int(hp.quniform("num_leaves", 4, 48, 2)),
+                "n_estimators": scope.int(hp.quniform("n_estimators", 50, 500, 25)),
+                "min_child_samples": scope.int(hp.quniform("min_child_samples", 10, 100, 5)),
+                "subsample": hp.uniform("subsample", 0.6, 1.0),
+                "subsample_freq": 1,
+                "colsample_bytree": hp.uniform("colsample_bytree", 0.5, 1.0),
+                "reg_lambda": hp.loguniform("reg_lambda", np.log(1e-3), np.log(10)),
+            },
         ),
         "Random Forest": (
-            lambda a: RandomForestClassifier(random_state=SEED, n_jobs=2, **a), False,
-            {"n_estimators": scope.int(hp.quniform("n_estimators", 100, 500, 50)),
-             "max_depth": scope.int(hp.quniform("max_depth", 3, 14, 1)),
-             "min_samples_leaf": scope.int(hp.quniform("min_samples_leaf", 5, 60, 5)),
-             "max_features": hp.uniform("max_features", 0.2, 0.9)},
+            lambda a: RandomForestClassifier(random_state=SEED, n_jobs=2, **a),
+            False,
+            {
+                "n_estimators": scope.int(hp.quniform("n_estimators", 100, 500, 50)),
+                "max_depth": scope.int(hp.quniform("max_depth", 3, 14, 1)),
+                "min_samples_leaf": scope.int(hp.quniform("min_samples_leaf", 5, 60, 5)),
+                "max_features": hp.uniform("max_features", 0.2, 0.9),
+            },
         ),
         "Neural Network (MLP)": (
-            lambda a: MLPClassifier(hidden_layer_sizes=(a["units"],) * a["layers"], alpha=a["alpha"],
-                                    learning_rate_init=a["lr"], early_stopping=True,
-                                    max_iter=500, random_state=SEED), True,
-            {"units": scope.int(hp.quniform("units", 8, 64, 8)),
-             "layers": scope.int(hp.quniform("layers", 1, 2, 1)),
-             "alpha": hp.loguniform("alpha", np.log(1e-5), np.log(1)),
-             "lr": hp.loguniform("lr", np.log(1e-4), np.log(1e-2))},
+            lambda a: MLPClassifier(
+                hidden_layer_sizes=(a["units"],) * a["layers"],
+                alpha=a["alpha"],
+                learning_rate_init=a["lr"],
+                early_stopping=True,
+                max_iter=500,
+                random_state=SEED,
+            ),
+            True,
+            {
+                "units": scope.int(hp.quniform("units", 8, 64, 8)),
+                "layers": scope.int(hp.quniform("layers", 1, 2, 1)),
+                "alpha": hp.loguniform("alpha", np.log(1e-5), np.log(1)),
+                "lr": hp.loguniform("lr", np.log(1e-4), np.log(1e-2)),
+            },
         ),
     }
 
@@ -136,28 +165,42 @@ def main():
     for name, (build, scale, space) in model_space().items():
         start = time.perf_counter()
 
-        def objective(args):
+        def objective(args, build=build, scale=scale):  # bind loop variables explicitly
             pipe = Pipeline([("prep", prep(p, scale)), ("model", build(args))])
             auc = cross_val_score(pipe, X_tr, y_tr, cv=cv, scoring="roc_auc").mean()
             return {"loss": -auc, "status": STATUS_OK}
 
         trials = Trials()
-        best = fmin(objective, space, algo=tpe.suggest, max_evals=MAX_EVALS, trials=trials,
-                    rstate=np.random.default_rng(SEED), show_progressbar=False)
+        best = fmin(
+            objective,
+            space,
+            algo=tpe.suggest,
+            max_evals=MAX_EVALS,
+            trials=trials,
+            rstate=np.random.default_rng(SEED),
+            show_progressbar=False,
+        )
         from hyperopt import space_eval
+
         best_args = space_eval(space, best)
         pipe = Pipeline([("prep", prep(p, scale)), ("model", build(best_args))]).fit(X_tr, y_tr)
         preds[name] = pipe.predict_proba(X_te)[:, 1]
         m = classification_metrics(y_te, preds[name])
-        results.append({
-            "model": name,
-            "cv_roc_auc": -min(trials.losses()),
-            "holdout_roc_auc": m["roc_auc"], "holdout_pr_auc": m["pr_auc"], "holdout_brier": m["brier"],
-            "best_params": {k: (round(v, 5) if isinstance(v, float) else v) for k, v in best_args.items()},
-            "seconds": round(time.perf_counter() - start, 1),
-        })
-        print(f"{name:28s} CV {results[-1]['cv_roc_auc']:.3f} | holdout {m['roc_auc']:.3f} "
-              f"| PR {m['pr_auc']:.3f} | {results[-1]['seconds']}s")
+        results.append(
+            {
+                "model": name,
+                "cv_roc_auc": -min(trials.losses()),
+                "holdout_roc_auc": m["roc_auc"],
+                "holdout_pr_auc": m["pr_auc"],
+                "holdout_brier": m["brier"],
+                "best_params": {k: (round(v, 5) if isinstance(v, float) else v) for k, v in best_args.items()},
+                "seconds": round(time.perf_counter() - start, 1),
+            }
+        )
+        print(
+            f"{name:28s} CV {results[-1]['cv_roc_auc']:.3f} | holdout {m['roc_auc']:.3f} "
+            f"| PR {m['pr_auc']:.3f} | {results[-1]['seconds']}s"
+        )
 
     ref = preds["Logistic Regression"]
     for r in results:
@@ -170,8 +213,9 @@ def main():
     rcv = RepeatedStratifiedKFold(n_splits=5, n_repeats=5, random_state=7)
     space = model_space()
     best = {r["model"]: r["best_params"] for r in results}
-    challengers = [r["model"] for r in sorted(results, key=lambda r: -r["holdout_roc_auc"])
-                   if r["model"] != "Logistic Regression"][:3]
+    challengers = [
+        r["model"] for r in sorted(results, key=lambda r: -r["holdout_roc_auc"]) if r["model"] != "Logistic Regression"
+    ][:3]
     scores = {}
     for name in ["Logistic Regression", *challengers]:
         build, scale, _ = space[name]
@@ -180,14 +224,24 @@ def main():
     repeated = []
     for name, sc in scores.items():
         diff = sc - scores["Logistic Regression"]
-        repeated.append({"model": name, "mean_auc": float(sc.mean()), "std_auc": float(sc.std()),
-                         "mean_diff_vs_lr": float(diff.mean()), "wins_vs_lr": int((diff > 0).sum())})
-        print(f"repeated CV {name:28s} {sc.mean():.3f} ± {sc.std():.3f} | vs LR {diff.mean():+.4f}, "
-              f"wins {int((diff > 0).sum())}/25")
+        repeated.append(
+            {
+                "model": name,
+                "mean_auc": float(sc.mean()),
+                "std_auc": float(sc.std()),
+                "mean_diff_vs_lr": float(diff.mean()),
+                "wins_vs_lr": int((diff > 0).sum()),
+            }
+        )
+        print(
+            f"repeated CV {name:28s} {sc.mean():.3f} ± {sc.std():.3f} | vs LR {diff.mean():+.4f}, "
+            f"wins {int((diff > 0).sum())}/25"
+        )
 
     out = pd.DataFrame(results).sort_values("holdout_roc_auc", ascending=False)
     (config.REPORTS_DIR / "model_benchmark.json").write_text(
-        json.dumps({"holdout": results, "repeated_cv": repeated}, indent=2, default=str))
+        json.dumps({"holdout": results, "repeated_cv": repeated}, indent=2, default=str)
+    )
     write_markdown(out, pd.DataFrame(repeated), len(tr), len(te), str(cutoff.date()), float(y_te.mean()))
     print("\nwrote reports/model_benchmark.md")
 
@@ -234,7 +288,7 @@ the top models on 25 different splits of the same data gives a more reliable est
 
 The best challenger ({best_rep.model}) is ahead of Logistic Regression by only **{best_rep.mean_diff_vs_lr:+.3f} ROC-AUC on
 average** across 25 splits — below the {load_params().train.champion_margin} margin set in the champion rule, and within
-normal split-to-split noise (±{rep['std_auc'].mean():.2f}). HyperOpt tuning of Logistic Regression found
+normal split-to-split noise (±{rep["std_auc"].mean():.2f}). HyperOpt tuning of Logistic Regression found
 essentially the same setting as the production grid search. **Logistic Regression stays the champion**:
 equal accuracy, simpler, fully transparent, no extra dependencies. The ceiling (~0.70) comes from the
 information in the data, not from the choice of algorithm; better features would move it, not more tuning.

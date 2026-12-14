@@ -18,6 +18,7 @@ come from params.yaml, not from code.
 All functions are pure (DataFrame in -> DataFrame out); file I/O is in
 drug_a_alert.pipeline.
 """
+
 import logging
 
 import pandas as pd
@@ -29,8 +30,15 @@ logger = logging.getLogger(__name__)
 
 # Columns required by the model_table sheet, in its order
 SPEC_COLUMNS = [
-    "PATIENT_ID", "TARGET", "DISEASEX_DT", "PATIENT_AGE", "PATIENT_GENDER",
-    "NUM_CONDITIONS", "PHYSICIAN_TYPE", "PHYSICIAN_STATE", "LOCATION_TYPE",
+    "PATIENT_ID",
+    "TARGET",
+    "DISEASEX_DT",
+    "PATIENT_AGE",
+    "PATIENT_GENDER",
+    "NUM_CONDITIONS",
+    "PHYSICIAN_TYPE",
+    "PHYSICIAN_STATE",
+    "LOCATION_TYPE",
 ]
 
 
@@ -70,9 +78,7 @@ def diagnosis_events(fact: pd.DataFrame, physicians: pd.DataFrame) -> pd.DataFra
     out = out.rename(columns={"TXN_LOCATION_TYPE": "LOCATION_TYPE"}).reset_index()
     out = out.merge(physicians, on="PHYSICIAN_ID", how="left")
     out = out.rename(columns={"STATE": "PHYSICIAN_STATE"})
-    out[["PHYSICIAN_TYPE", "PHYSICIAN_STATE"]] = (
-        out[["PHYSICIAN_TYPE", "PHYSICIAN_STATE"]].fillna(config.UNKNOWN)
-    )
+    out[["PHYSICIAN_TYPE", "PHYSICIAN_STATE"]] = out[["PHYSICIAN_TYPE", "PHYSICIAN_STATE"]].fillna(config.UNKNOWN)
     return out
 
 
@@ -90,9 +96,7 @@ def condition_features(events: pd.DataFrame, p: Params) -> pd.DataFrame:
     """Condition flags and counts, using conditions recorded on or before diagnosis."""
     risk = list(p.features.risk_conditions)
     cond = events[
-        (events["TXN_TYPE"] == "CONDITIONS")
-        & (events["TXN_DESC"].isin(risk))
-        & (events["DAYS_FROM_DX"] <= 0)
+        (events["TXN_TYPE"] == "CONDITIONS") & (events["TXN_DESC"].isin(risk)) & (events["DAYS_FROM_DX"] <= 0)
     ]
     flags = pd.crosstab(cond["PATIENT_ID"], cond["TXN_DESC"]).clip(upper=1)
     flags = flags.reindex(columns=risk, fill_value=0)
@@ -105,17 +109,16 @@ def condition_features(events: pd.DataFrame, p: Params) -> pd.DataFrame:
 def symptom_features(events: pd.DataFrame, p: Params) -> pd.DataFrame:
     """Current-episode symptoms: recorded in the look-back window up to diagnosis."""
     sym = events[
-        (events["TXN_TYPE"] == "SYMPTOMS")
-        & (events["DAYS_FROM_DX"].between(-p.features.symptom_lookback_days, 0))
+        (events["TXN_TYPE"] == "SYMPTOMS") & (events["DAYS_FROM_DX"].between(-p.features.symptom_lookback_days, 0))
     ]
     g = sym.groupby("PATIENT_ID")
-    return pd.DataFrame({
-        "NUM_SYMPTOMS": g["TXN_DESC"].nunique(),
-        "DAYS_SYMPTOM_TO_DX": -g["DAYS_FROM_DX"].min(),
-        "HAS_DIFFICULTY_BREATHING": g["TXN_DESC"].agg(
-            lambda s: int("DIFFICULTY_BREATHING" in set(s))
-        ),
-    })
+    return pd.DataFrame(
+        {
+            "NUM_SYMPTOMS": g["TXN_DESC"].nunique(),
+            "DAYS_SYMPTOM_TO_DX": -g["DAYS_FROM_DX"].min(),
+            "HAS_DIFFICULTY_BREATHING": g["TXN_DESC"].agg(lambda s: int("DIFFICULTY_BREATHING" in set(s))),
+        }
+    )
 
 
 def contraindication_features(events: pd.DataFrame, p: Params) -> pd.DataFrame:
@@ -135,12 +138,8 @@ def engagement_features(events: pd.DataFrame, p: Params) -> pd.DataFrame:
 def add_business_rules(table: pd.DataFrame, p: Params) -> pd.DataFrame:
     """High-risk and eligibility flags from the brief (rules, not learned)."""
     e = p.eligibility
-    table["IS_HIGH_RISK"] = (
-        (table["PATIENT_AGE"] >= e.high_risk_age) | (table["NUM_CONDITIONS"] >= 1)
-    ).astype(int)
-    table["IS_ELIGIBLE"] = (
-        (table["PATIENT_AGE"] >= e.min_age) & (table["IS_HIGH_RISK"] == 1)
-    ).astype(int)
+    table["IS_HIGH_RISK"] = ((table["PATIENT_AGE"] >= e.high_risk_age) | (table["NUM_CONDITIONS"] >= 1)).astype(int)
+    table["IS_ELIGIBLE"] = ((table["PATIENT_AGE"] >= e.min_age) & (table["IS_HIGH_RISK"] == 1)).astype(int)
     return table
 
 
@@ -171,16 +170,18 @@ def build_features(
         table = table.merge(feats, left_on="PATIENT_ID", right_index=True, how="left")
 
     count_cols = [
-        "NUM_CONDITIONS", "NUM_BRIEF_CONDITIONS", "NUM_SYMPTOMS", "HAS_DIFFICULTY_BREATHING",
-        "CONTRAINDICATION_LEVEL", "NUM_VISITS_PRIOR_YEAR",
+        "NUM_CONDITIONS",
+        "NUM_BRIEF_CONDITIONS",
+        "NUM_SYMPTOMS",
+        "HAS_DIFFICULTY_BREATHING",
+        "CONTRAINDICATION_LEVEL",
+        "NUM_VISITS_PRIOR_YEAR",
         *[f"HAS_{c}" for c in p.features.risk_conditions],
     ]
     # Cast to numbers BEFORE filling: when a patient has no records of a type
     # (common when scoring a single patient), the joined column can be text-typed.
     table[count_cols] = table[count_cols].apply(pd.to_numeric).fillna(0).astype(int)
-    table["DAYS_SYMPTOM_TO_DX"] = (
-        pd.to_numeric(table["DAYS_SYMPTOM_TO_DX"]).fillna(-1).astype(int)
-    )
+    table["DAYS_SYMPTOM_TO_DX"] = pd.to_numeric(table["DAYS_SYMPTOM_TO_DX"]).fillna(-1).astype(int)
 
     table = add_business_rules(table, p)
     return table.drop(columns=["PHYSICIAN_ID", "BIRTH_YEAR"])
@@ -220,8 +221,9 @@ def _check(table: pd.DataFrame, patients: pd.DataFrame) -> None:
     if table["PATIENT_ID"].duplicated().any():
         raise ValueError("model_table has duplicate PATIENT_IDs")
     if len(table) != patients["PATIENT_ID"].nunique():
-        logger.warning("model_table has %d rows but there are %d patients",
-                       len(table), patients["PATIENT_ID"].nunique())
+        logger.warning(
+            "model_table has %d rows but there are %d patients", len(table), patients["PATIENT_ID"].nunique()
+        )
     missing = table[SPEC_COLUMNS].isna().sum()
     if missing.any():
         raise ValueError(f"Missing values in required columns:\n{missing[missing > 0]}")

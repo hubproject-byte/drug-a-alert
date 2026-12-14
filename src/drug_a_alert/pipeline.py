@@ -12,6 +12,7 @@ Usage:
     python -m drug_a_alert.pipeline train      # stage 3: model_table -> model + report
     python -m drug_a_alert.pipeline all        # all stages, in order
 """
+
 import argparse
 import logging
 import sys
@@ -64,13 +65,13 @@ def stage_features() -> None:
         table = build_model_table(tables.fact_txn, tables.dim_patient, tables.dim_physician)
         write_table(table, MODEL_TABLE)
         MODEL_TABLE_CSV.parent.mkdir(parents=True, exist_ok=True)
-        table.assign(DISEASEX_DT=table["DISEASEX_DT"].dt.strftime("%Y-%m-%d")).to_csv(
-            MODEL_TABLE_CSV, index=False
-        )
+        table.assign(DISEASEX_DT=table["DISEASEX_DT"].dt.strftime("%Y-%m-%d")).to_csv(MODEL_TABLE_CSV, index=False)
         eligible = table["IS_ELIGIBLE"] == 1
         logger.info(
             "model_table: %d patients, %.1f%% treated, %d eligible, %d eligible & untreated",
-            len(table), 100 * table["TARGET"].mean(), eligible.sum(),
+            len(table),
+            100 * table["TARGET"].mean(),
+            eligible.sum(),
             (eligible & (table["TARGET"] == 0)).sum(),
         )
 
@@ -90,16 +91,16 @@ def stage_train() -> None:
         holdout_rows = table[table["PATIENT_ID"].isin(result.holdout_frame["PATIENT_ID"])]
         holdout_rows = holdout_rows.set_index("PATIENT_ID").loc[result.holdout_frame["PATIENT_ID"]].reset_index()
         X_te, y_te = to_xy(holdout_rows, p)
-        importance = feature_importance(result.holdout_models[result.champion], X_te, y_te,
-                                        random_state=p.train.random_state)
+        importance = feature_importance(
+            result.holdout_models[result.champion], X_te, y_te, random_state=p.train.random_state
+        )
 
         result.model.save(MODEL_PATH)
         MODEL_METADATA.write_text(json.dumps(result.model.metadata, indent=2, default=str))
         write_metrics(result, importance, config.REPORTS_DIR / "metrics.json")
         save_figures(result, importance, config.REPORTS_DIR / "figures", MODEL_NAMES)
         write_report(result, importance, config.REPORTS_DIR / "model_report.md")
-        logger.info("model %s saved; report at %s", result.model.version,
-                    config.REPORTS_DIR / "model_report.md")
+        logger.info("model %s saved; report at %s", result.model.version, config.REPORTS_DIR / "model_report.md")
 
 
 STAGES = {

@@ -1,4 +1,5 @@
 """Unit tests for Step 1 cleaning. Run with: pytest"""
+
 import pandas as pd
 
 from drug_a_alert.data.clean import (
@@ -35,10 +36,12 @@ def test_duplicates_differing_only_by_case_are_removed():
 
 
 def test_missing_and_unassigned_location_become_unknown():
-    df = pd.DataFrame([
-        _fact(TXN_LOCATION_TYPE=None),
-        _fact(TXN_LOCATION_TYPE="UNASSIGNED", PATIENT_ID=2),
-    ])
+    df = pd.DataFrame(
+        [
+            _fact(TXN_LOCATION_TYPE=None),
+            _fact(TXN_LOCATION_TYPE="UNASSIGNED", PATIENT_ID=2),
+        ]
+    )
     assert set(clean_fact_txn(df)["TXN_LOCATION_TYPE"]) == {"UNKNOWN"}
 
 
@@ -54,8 +57,7 @@ def test_bad_dates_are_dropped():
 
 
 def test_unknown_gender_mapped_to_U():
-    df = pd.DataFrame({"PATIENT_ID": [1, 2, 3], "BIRTH_YEAR": [1980, 1990, 2000],
-                       "GENDER": ["m", None, "X"]})
+    df = pd.DataFrame({"PATIENT_ID": [1, 2, 3], "BIRTH_YEAR": [1980, 1990, 2000], "GENDER": ["m", None, "X"]})
     assert clean_dim_patient(df)["GENDER"].tolist() == ["M", "U", "U"]
 
 
