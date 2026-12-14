@@ -6,6 +6,7 @@ tables would come from the EMR data warehouse (e.g. Snowflake / BigQuery),
 filtered to a date range so only new data is processed. Adding that is a new
 class here — nothing downstream changes.
 """
+
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Protocol
@@ -35,8 +36,7 @@ class ExcelSource:
     def load(self) -> RawTables:
         if not self.path.exists():
             raise FileNotFoundError(
-                f"Source workbook not found at {self.path}. "
-                "Place CaseStudy_Exercise.xlsx in data/raw/."
+                f"Source workbook not found at {self.path}. Place CaseStudy_Exercise.xlsx in data/raw/."
             )
         sheets = pd.read_excel(
             self.path,

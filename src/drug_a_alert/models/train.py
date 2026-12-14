@@ -12,6 +12,7 @@ Process (all settings in params.yaml -> train):
 6. Final fit   – champion re-fitted on ALL eligible patients for production;
                  reported metrics are from the holdout (never seen in training).
 """
+
 from __future__ import annotations
 
 import hashlib
@@ -20,7 +21,6 @@ import subprocess
 from dataclasses import dataclass
 from datetime import datetime, timezone
 
-import numpy as np
 import pandas as pd
 import sklearn
 from sklearn.compose import ColumnTransformer
@@ -74,15 +74,17 @@ def to_xy(df: pd.DataFrame, p: Params):
 # --------------------------------------------------------------------------- #
 def _preprocessor(p: Params, scale_numeric: bool) -> ColumnTransformer:
     onehot = OneHotEncoder(
-        handle_unknown="infrequent_if_exist",       # unseen categories in production -> "infrequent"
-        min_frequency=p.train.min_category_count,   # rare categories grouped, avoids overfitting
+        handle_unknown="infrequent_if_exist",  # unseen categories in production -> "infrequent"
+        min_frequency=p.train.min_category_count,  # rare categories grouped, avoids overfitting
         sparse_output=False,
     )
     numeric = StandardScaler() if scale_numeric else "passthrough"
-    return ColumnTransformer([
-        ("cat", onehot, list(p.train.categorical_features)),
-        ("num", numeric, list(p.train.numeric_features)),
-    ])
+    return ColumnTransformer(
+        [
+            ("cat", onehot, list(p.train.categorical_features)),
+            ("num", numeric, list(p.train.numeric_features)),
+        ]
+    )
 
 
 # scikit-learn 1.10 renamed LogisticRegression's C to alpha (= 1 / C) and will
@@ -107,20 +109,24 @@ def _lr_grid(C_values) -> dict:
 def _readable_params(params: dict) -> dict:
     """Report LR regularisation as C on every scikit-learn version."""
     out = {k.replace("model__", ""): v for k, v in params.items()}
-    if "alpha" in out and "learning_rate" not in out:   # LR alpha, not a GB setting
+    if "alpha" in out and "learning_rate" not in out:  # LR alpha, not a GB setting
         out["C"] = round(1.0 / out.pop("alpha"), 6)
     return out
 
 
 def candidates(p: Params) -> dict[str, tuple[Pipeline, dict]]:
-    lr = Pipeline([
-        ("prep", _preprocessor(p, scale_numeric=True)),
-        ("model", logistic_regression(max_iter=5000)),
-    ])
-    gb = Pipeline([
-        ("prep", _preprocessor(p, scale_numeric=False)),
-        ("model", HistGradientBoostingClassifier(random_state=p.train.random_state)),
-    ])
+    lr = Pipeline(
+        [
+            ("prep", _preprocessor(p, scale_numeric=True)),
+            ("model", logistic_regression(max_iter=5000)),
+        ]
+    )
+    gb = Pipeline(
+        [
+            ("prep", _preprocessor(p, scale_numeric=False)),
+            ("model", HistGradientBoostingClassifier(random_state=p.train.random_state)),
+        ]
+    )
     gb_grid = {f"model__{k}": v for k, v in p.train.gradient_boosting.items()}
     lr_grid = _lr_grid(p.train.logistic_regression["C"])
     return {LR: (lr, lr_grid), GB: (gb, gb_grid)}
@@ -143,12 +149,12 @@ def reference_values(X: pd.DataFrame, p: Params) -> dict:
 # --------------------------------------------------------------------------- #
 @dataclass
 class TrainingResult:
-    model: AlertModel                 # champion, re-fitted on all eligible patients
+    model: AlertModel  # champion, re-fitted on all eligible patients
     champion: str
-    cv: dict                          # per candidate: best params, CV ROC-AUC mean/std
-    holdout: dict                     # per candidate: holdout metrics
-    holdout_frame: pd.DataFrame       # holdout rows + both candidates' predictions
-    holdout_models: dict              # per candidate: pipeline fitted on train period only
+    cv: dict  # per candidate: best params, CV ROC-AUC mean/std
+    holdout: dict  # per candidate: holdout metrics
+    holdout_frame: pd.DataFrame  # holdout rows + both candidates' predictions
+    holdout_models: dict  # per candidate: pipeline fitted on train period only
     split: dict
 
 
@@ -158,8 +164,14 @@ def train(table: pd.DataFrame, params: Params | None = None) -> TrainingResult:
     train_df, test_df, cutoff = temporal_split(data, p.train.holdout_fraction)
     X_tr, y_tr = to_xy(train_df, p)
     X_te, y_te = to_xy(test_df, p)
-    logger.info("train: %d patients (to %s), holdout: %d (after) — treated %.1f%% / %.1f%%",
-                len(train_df), cutoff.date(), len(test_df), 100 * y_tr.mean(), 100 * y_te.mean())
+    logger.info(
+        "train: %d patients (to %s), holdout: %d (after) — treated %.1f%% / %.1f%%",
+        len(train_df),
+        cutoff.date(),
+        len(test_df),
+        100 * y_tr.mean(),
+        100 * y_te.mean(),
+    )
 
     cv = StratifiedKFold(p.train.cv_folds, shuffle=True, random_state=p.train.random_state)
     cv_results, holdout, fitted = {}, {}, {}
@@ -178,10 +190,15 @@ def train(table: pd.DataFrame, params: Params | None = None) -> TrainingResult:
         holdout[name] = classification_metrics(y_te, pred)
         holdout_frame[f"pred_{name}"] = pred
         fitted[name] = search.best_estimator_
-        logger.info("%s: CV AUC %.3f ± %.3f | holdout AUC %.3f, PR-AUC %.3f (params %s)",
-                    MODEL_NAMES[name], cv_results[name]["cv_roc_auc_mean"],
-                    cv_results[name]["cv_roc_auc_std"], holdout[name]["roc_auc"],
-                    holdout[name]["pr_auc"], cv_results[name]["best_params"])
+        logger.info(
+            "%s: CV AUC %.3f ± %.3f | holdout AUC %.3f, PR-AUC %.3f (params %s)",
+            MODEL_NAMES[name],
+            cv_results[name]["cv_roc_auc_mean"],
+            cv_results[name]["cv_roc_auc_std"],
+            holdout[name]["roc_auc"],
+            holdout[name]["pr_auc"],
+            cv_results[name]["best_params"],
+        )
 
     champion = choose_champion({k: v["roc_auc"] for k, v in holdout.items()}, p.train.champion_margin)
     logger.info("champion: %s", MODEL_NAMES[champion])
@@ -212,9 +229,7 @@ def train(table: pd.DataFrame, params: Params | None = None) -> TrainingResult:
 
 
 def _metadata(table, data, champion, cv_results, holdout, split, p: Params) -> dict:
-    data_hash = hashlib.sha256(
-        pd.util.hash_pandas_object(table, index=False).to_numpy().tobytes()
-    ).hexdigest()
+    data_hash = hashlib.sha256(pd.util.hash_pandas_object(table, index=False).to_numpy().tobytes()).hexdigest()
     trained_at = datetime.now(timezone.utc)
     return {
         "model_version": f"{trained_at:%Y%m%d%H%M}-{champion}-{data_hash[:8]}",
@@ -229,8 +244,7 @@ def _metadata(table, data, champion, cv_results, holdout, split, p: Params) -> d
         "split": split,
         "cv": cv_results,
         "holdout_metrics": holdout,
-        "features": {"categorical": list(p.train.categorical_features),
-                     "numeric": list(p.train.numeric_features)},
+        "features": {"categorical": list(p.train.categorical_features), "numeric": list(p.train.numeric_features)},
         "target_positive_rate": float(data["TARGET"].mean()),
     }
 
@@ -238,8 +252,12 @@ def _metadata(table, data, champion, cv_results, holdout, split, p: Params) -> d
 def _git_commit() -> str | None:
     try:
         return subprocess.run(
-            ["git", "rev-parse", "--short", "HEAD"], cwd=config.PROJECT_ROOT,
-            capture_output=True, text=True, check=True, timeout=5,
+            ["git", "rev-parse", "--short", "HEAD"],
+            cwd=config.PROJECT_ROOT,
+            capture_output=True,
+            text=True,
+            check=True,
+            timeout=5,
         ).stdout.strip()
     except Exception:  # not a git checkout (e.g. inside Docker) — not fatal
         return None

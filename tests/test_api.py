@@ -2,6 +2,7 @@
 
 Uses a model trained on a small synthetic dataset and an in-memory action
 store, injected through create_app() — no files, fast, deterministic."""
+
 from dataclasses import replace
 
 import numpy as np
@@ -17,26 +18,37 @@ from drug_a_alert.config import load_params
 from drug_a_alert.models.train import train
 
 VALID = {
-    "age": 68, "gender": "F", "physician_type": "EMERGENCY MEDICINE", "physician_state": "TX",
-    "location_type": "EMERGENCY ROOM - HOSPITAL", "insurance_type": "MEDICARE",
-    "has_diabetes": True, "num_symptoms": 2, "days_symptom_to_dx": 3, "num_visits_prior_year": 4,
+    "age": 68,
+    "gender": "F",
+    "physician_type": "EMERGENCY MEDICINE",
+    "physician_state": "TX",
+    "location_type": "EMERGENCY ROOM - HOSPITAL",
+    "insurance_type": "MEDICARE",
+    "has_diabetes": True,
+    "num_symptoms": 2,
+    "days_symptom_to_dx": 3,
+    "num_visits_prior_year": 4,
 }
 
 
 def _features(n=600, seed=1) -> pd.DataFrame:
     rng = np.random.default_rng(seed)
-    loc = rng.choice(["OFFICE", "EMERGENCY ROOM - HOSPITAL", "INPATIENT HOSPITAL"], n, p=[.5, .3, .2])
+    loc = rng.choice(["OFFICE", "EMERGENCY ROOM - HOSPITAL", "INPATIENT HOSPITAL"], n, p=[0.5, 0.3, 0.2])
     age = rng.integers(5, 90, n)
     logit = -1.4 + 1.2 * (loc == "OFFICE") - 1.5 * (loc == "INPATIENT HOSPITAL") + 0.02 * (age - 50)
-    df = pd.DataFrame({
-        "PATIENT_ID": np.arange(1, n + 1),
-        "DISEASEX_DT": pd.Timestamp("2022-04-01") + pd.to_timedelta(rng.integers(0, 90, n), unit="D"),
-        "PATIENT_AGE": age, "PATIENT_GENDER": rng.choice(["M", "F"], n),
-        "PHYSICIAN_TYPE": rng.choice(["FAMILY MEDICINE", "EMERGENCY MEDICINE"], n),
-        "PHYSICIAN_STATE": rng.choice(["CA", "TX"], n), "LOCATION_TYPE": loc,
-        "INSURANCE_TYPE": rng.choice(["COMMERCIAL", "MEDICARE"], n),
-        "TARGET": (rng.random(n) < 1 / (1 + np.exp(-logit))).astype(int),
-    })
+    df = pd.DataFrame(
+        {
+            "PATIENT_ID": np.arange(1, n + 1),
+            "DISEASEX_DT": pd.Timestamp("2022-04-01") + pd.to_timedelta(rng.integers(0, 90, n), unit="D"),
+            "PATIENT_AGE": age,
+            "PATIENT_GENDER": rng.choice(["M", "F"], n),
+            "PHYSICIAN_TYPE": rng.choice(["FAMILY MEDICINE", "EMERGENCY MEDICINE"], n),
+            "PHYSICIAN_STATE": rng.choice(["CA", "TX"], n),
+            "LOCATION_TYPE": loc,
+            "INSURANCE_TYPE": rng.choice(["COMMERCIAL", "MEDICARE"], n),
+            "TARGET": (rng.random(n) < 1 / (1 + np.exp(-logit))).astype(int),
+        }
+    )
     conds = ["DIABETES", "HEART_DISEASE", "IMMUNOCOMPROMISED", "OBESITY", "HYPERTENSION", "MENTAL_HEALTH_DISORDERS"]
     for c in conds:
         df[f"HAS_{c}"] = rng.integers(0, 2, n)
@@ -54,16 +66,25 @@ def _features(n=600, seed=1) -> pd.DataFrame:
 @pytest.fixture(scope="module")
 def model():
     p = load_params()
-    small = replace(p.train, cv_folds=3, logistic_regression={"C": [1.0]},
-                    gradient_boosting={"max_depth": [2], "learning_rate": [0.1], "max_iter": [30]})
+    small = replace(
+        p.train,
+        cv_folds=3,
+        logistic_regression={"C": [1.0]},
+        gradient_boosting={"max_depth": [2], "learning_rate": [0.1], "max_iter": [30]},
+    )
     return train(_features(), replace(p, train=small)).model
 
 
 @pytest.fixture
 def client(model):
     feats = _features().drop(columns="TARGET")
-    app = create_app(Settings(), model=model, repository=PatientRepository(feats, model),
-                     actions=ActionStore(":memory:"), load_on_startup=False)
+    app = create_app(
+        Settings(),
+        model=model,
+        repository=PatientRepository(feats, model),
+        actions=ActionStore(":memory:"),
+        load_on_startup=False,
+    )
     with TestClient(app) as c:
         yield c
 
@@ -88,7 +109,7 @@ def test_predict_returns_likelihood_alert_and_reasons(client):
     assert r.status_code == 200
     body = r.json()
     assert 0 <= body["likelihood_of_treatment"] <= 1
-    assert body["is_eligible"] is True                    # 68 and diabetic
+    assert body["is_eligible"] is True  # 68 and diabetic
     assert body["alert"] == (body["likelihood_of_treatment"] < body["threshold"])
     assert body["lowers_likelihood"] or body["raises_likelihood"]
     assert r.headers["X-Request-ID"]
@@ -133,7 +154,7 @@ def test_worklist_flagged_only_and_sorted(client):
     body = client.get("/api/v1/patients", params={"flagged": True, "limit": 20}).json()
     likes = [i["likelihood_of_treatment"] for i in body["items"]]
     assert all(i["alert"] and i["is_eligible"] for i in body["items"])
-    assert likes == sorted(likes)                         # most urgent first
+    assert likes == sorted(likes)  # most urgent first
     assert body["total"] >= len(body["items"])
 
 
@@ -161,8 +182,10 @@ def test_patient_not_found(client):
 # ------------------------------- actions ---------------------------------- #
 def test_record_action_updates_status_and_stats(client):
     pid = client.get("/api/v1/patients", params={"flagged": True, "limit": 1}).json()["items"][0]["patient_id"]
-    r = client.post(f"/api/v1/patients/{pid}/actions",
-                    json={"action": "prescribed", "reason": "Discussed with patient", "user": "dr.smith"})
+    r = client.post(
+        f"/api/v1/patients/{pid}/actions",
+        json={"action": "prescribed", "reason": "Discussed with patient", "user": "dr.smith"},
+    )
     assert r.status_code == 201 and r.json()["model_version"]
     detail = client.get(f"/api/v1/patients/{pid}").json()
     assert detail["actions"][0]["action"] == "prescribed"
@@ -177,7 +200,8 @@ def test_invalid_action_rejected(client):
 
 
 def test_action_on_unknown_patient(client):
-    assert client.post("/api/v1/patients/999999/actions", json={"action": "acknowledged", "user": "Dr Rao"}).status_code == 404
+    r = client.post("/api/v1/patients/999999/actions", json={"action": "acknowledged", "user": "Dr Rao"})
+    assert r.status_code == 404
 
 
 # ------------------------------ reference --------------------------------- #
@@ -197,8 +221,9 @@ def test_metrics_count_predictions(client):
 
 def test_prediction_explains_eligibility(client):
     """The response says WHY a patient is eligible, so the UI can show it."""
-    e = client.post("/api/v1/predict", json={**VALID, "age": 15, "has_diabetes": False,
-                                             "has_immunocompromised": True}).json()["eligibility"]
+    e = client.post(
+        "/api/v1/predict", json={**VALID, "age": 15, "has_diabetes": False, "has_immunocompromised": True}
+    ).json()["eligibility"]
     assert e["meets_min_age"] and not e["high_risk_by_age"]
     assert e["high_risk_conditions"] == ["Immunocompromised"]
     assert e["is_high_risk"] and e["is_eligible"]
@@ -221,5 +246,4 @@ def test_action_requires_a_reviewer_name(client):
     """No silent 'demo.user': an action without a real name is rejected."""
     r = client.post("/api/v1/patients/1/actions", json={"action": "acknowledged"})
     assert r.status_code == 422 and r.json()["detail"][0]["loc"][-1] == "user"
-    assert client.post("/api/v1/patients/1/actions",
-                       json={"action": "acknowledged", "user": "    "}).status_code == 422
+    assert client.post("/api/v1/patients/1/actions", json={"action": "acknowledged", "user": "    "}).status_code == 422

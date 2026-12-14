@@ -8,6 +8,7 @@ labelled data for the next model.
 SQLite keeps the demo self-contained. In production this would be a managed
 database (e.g. Postgres) — only this class would change.
 """
+
 from __future__ import annotations
 
 import sqlite3
@@ -40,8 +41,15 @@ class ActionStore:
         with self._lock:
             self._conn.executescript(SCHEMA)
 
-    def add(self, patient_id: int, action: str, reason: str | None, user: str,
-            model_version: str | None, likelihood: float | None) -> dict:
+    def add(
+        self,
+        patient_id: int,
+        action: str,
+        reason: str | None,
+        user: str,
+        model_version: str | None,
+        likelihood: float | None,
+    ) -> dict:
         created = datetime.now(timezone.utc).isoformat(timespec="seconds")
         with self._lock:
             cur = self._conn.execute(

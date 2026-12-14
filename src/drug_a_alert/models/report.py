@@ -1,6 +1,7 @@
 """Write the training outputs: metrics JSON (machine-readable, tracked by DVC)
 and a Markdown model report (human-readable, for reviewers and stakeholders).
 The report is regenerated on every training run, so numbers never go stale."""
+
 from __future__ import annotations
 
 import json
@@ -22,8 +23,9 @@ def write_metrics(result: TrainingResult, importance: pd.DataFrame, path: Path) 
         "split": result.split,
         "cv": result.cv,
         "holdout": result.holdout,
-        "alert_at_threshold": {k: (float(v) if k != "alerts" and k != "treated_alerted" else int(v))
-                               for k, v in at.items()},
+        "alert_at_threshold": {
+            k: (float(v) if k != "alerts" and k != "treated_alerted" else int(v)) for k, v in at.items()
+        },
         "feature_importance": importance.round(4).to_dict(orient="records"),
     }
     Path(path).parent.mkdir(parents=True, exist_ok=True)
@@ -62,8 +64,7 @@ def write_report(result: TrainingResult, importance: pd.DataFrame, path: Path) -
         for r in dec.itertuples()
     )
     imp_rows = "\n".join(
-        f"| {r.feature} | {r.auc_drop_mean:.4f} ± {r.auc_drop_std:.4f} |"
-        for r in importance.head(10).itertuples()
+        f"| {r.feature} | {r.auc_drop_mean:.4f} ± {r.auc_drop_std:.4f} |" for r in importance.head(10).itertuples()
     )
     other = [n for n in result.cv if n != champ][0]
     lift = chosen.alert_precision - (1 - y.mean())
@@ -74,13 +75,13 @@ def write_report(result: TrainingResult, importance: pd.DataFrame, path: Path) -
 
 - **Model version:** `{m.version}`
 - **Champion:** {MODEL_NAMES[champ]}
-- **Trained:** {m.metadata['trained_at']} · git `{m.metadata.get('git_commit')}` · scikit-learn {m.metadata['sklearn_version']}
+- **Trained:** {m.metadata["trained_at"]} · git `{m.metadata.get("git_commit")}` · scikit-learn {m.metadata["sklearn_version"]}
 
 ## Summary
 
-On patients it has never seen (the latest {_pct(1 - s['n_train'] / s['n_patients'])} of diagnoses), the model
-ranks treated above untreated patients with **ROC-AUC {h['roc_auc']:.3f}** and its probabilities are
-well calibrated (average prediction {h['mean_predicted']:.1%} vs actual {h['treated_rate']:.1%}).
+On patients it has never seen (the latest {_pct(1 - s["n_train"] / s["n_patients"])} of diagnoses), the model
+ranks treated above untreated patients with **ROC-AUC {h["roc_auc"]:.3f}** and its probabilities are
+well calibrated (average prediction {h["mean_predicted"]:.1%} vs actual {h["treated_rate"]:.1%}).
 
 At the chosen alert threshold (**alert if likelihood < {m.threshold}**), the alert fires for
 **{_pct(chosen.alert_rate)} of eligible patients**; **{_pct(chosen.alert_precision)} of those alerts point
@@ -92,10 +93,10 @@ eligible patients**.
 
 | | |
 |---|---|
-| Population | {s['population']} patients ({s['n_patients']:,}) |
-| Training period | diagnoses up to {s['cutoff_date']} — {s['n_train']:,} patients, {_pct(s['train_treated_rate'])} treated |
-| Holdout (test) | diagnoses after {s['cutoff_date']} — {s['n_holdout']:,} patients, {_pct(s['holdout_treated_rate'])} treated |
-| Tuning | {len(result.cv)} candidates, grid search, stratified {m.metadata['cv_folds']}-fold CV on the training period |
+| Population | {s["population"]} patients ({s["n_patients"]:,}) |
+| Training period | diagnoses up to {s["cutoff_date"]} — {s["n_train"]:,} patients, {_pct(s["train_treated_rate"])} treated |
+| Holdout (test) | diagnoses after {s["cutoff_date"]} — {s["n_holdout"]:,} patients, {_pct(s["holdout_treated_rate"])} treated |
+| Tuning | {len(result.cv)} candidates, grid search, stratified {m.metadata["cv_folds"]}-fold CV on the training period |
 
 ## Model comparison
 
@@ -106,8 +107,8 @@ eligible patients**.
 PR-AUC baseline (random model) = treated rate = {y.mean():.3f}. Lower Brier is better.
 
 **Champion rule:** the simpler, explainable model is kept unless the challenger beats it on holdout ROC-AUC
-by more than {m.metadata['champion_margin']}. Here {MODEL_NAMES[champ]} scored
-{result.holdout[champ]['roc_auc']:.3f} vs {MODEL_NAMES[other]} {result.holdout[other]['roc_auc']:.3f}.
+by more than {m.metadata["champion_margin"]}. Here {MODEL_NAMES[champ]} scored
+{result.holdout[champ]["roc_auc"]:.3f} vs {MODEL_NAMES[other]} {result.holdout[other]["roc_auc"]:.3f}.
 
 ![ROC and PR curves](figures/roc_pr_curves.png)
 
@@ -149,7 +150,7 @@ Permutation importance on the holdout (drop in ROC-AUC when the feature is shuff
 
 - Moderate discrimination (ROC-AUC ~0.68–0.70): prescribing depends on factors not in the data
   (clinical judgement, patient preference, severity, local drug supply).
-- Small holdout ({s['n_holdout']} patients, ~{int(s['n_holdout'] * s['holdout_treated_rate'])} treated): metrics carry
+- Small holdout ({s["n_holdout"]} patients, ~{int(s["n_holdout"] * s["holdout_treated_rate"])} treated): metrics carry
   a few points of uncertainty (see CV standard deviation).
 - Data covers Apr–Jun 2022, early in Drug A's availability; prescribing habits will change — monitor drift
   and retrain.

@@ -5,6 +5,7 @@ returns a clear 422 error naming the field, instead of a confusing model
 failure. JSON uses lower_snake_case; the mapping to model column names lives
 here in one place.
 """
+
 from __future__ import annotations
 
 from datetime import date, datetime
@@ -41,21 +42,39 @@ FEATURE_COLUMNS = {
 class PatientFeatures(BaseModel):
     """Features of one patient at the moment of Disease X diagnosis."""
 
-    model_config = ConfigDict(extra="forbid", json_schema_extra={"example": {
-        "age": 68, "gender": "F", "physician_type": "EMERGENCY MEDICINE", "physician_state": "TX",
-        "location_type": "EMERGENCY ROOM - HOSPITAL", "insurance_type": "MEDICARE",
-        "has_diabetes": True, "has_heart_disease": False, "has_immunocompromised": False,
-        "has_obesity": False, "has_hypertension": True, "has_mental_health_disorders": False,
-        "num_symptoms": 2, "days_symptom_to_dx": 3, "has_difficulty_breathing": False,
-        "contraindication_level": 0, "num_visits_prior_year": 4,
-    }})
+    model_config = ConfigDict(
+        extra="forbid",
+        json_schema_extra={
+            "example": {
+                "age": 68,
+                "gender": "F",
+                "physician_type": "EMERGENCY MEDICINE",
+                "physician_state": "TX",
+                "location_type": "EMERGENCY ROOM - HOSPITAL",
+                "insurance_type": "MEDICARE",
+                "has_diabetes": True,
+                "has_heart_disease": False,
+                "has_immunocompromised": False,
+                "has_obesity": False,
+                "has_hypertension": True,
+                "has_mental_health_disorders": False,
+                "num_symptoms": 2,
+                "days_symptom_to_dx": 3,
+                "has_difficulty_breathing": False,
+                "contraindication_level": 0,
+                "num_visits_prior_year": 4,
+            }
+        },
+    )
 
     age: int = Field(ge=0, le=120, description="Age at diagnosis (years)")
     gender: str = Field(pattern="^[MFU]$", description="M, F or U (unknown)")
     physician_type: str = Field(min_length=1, max_length=100, description="Diagnosing physician specialty")
     physician_state: str = Field(min_length=1, max_length=20, description="Physician state code, or UNKNOWN")
     location_type: str = Field(min_length=1, max_length=120, description="Place of diagnosis")
-    insurance_type: str = Field(min_length=1, max_length=30, description="COMMERCIAL, MEDICARE, MEDICAID, CASH, UNSPECIFIED")
+    insurance_type: str = Field(
+        min_length=1, max_length=30, description="COMMERCIAL, MEDICARE, MEDICAID, CASH, UNSPECIFIED"
+    )
     has_diabetes: bool = False
     has_heart_disease: bool = False
     has_immunocompromised: bool = False
@@ -63,7 +82,9 @@ class PatientFeatures(BaseModel):
     has_hypertension: bool = False
     has_mental_health_disorders: bool = False
     num_symptoms: int = Field(0, ge=0, le=20, description="Distinct symptoms in the 14 days up to diagnosis")
-    days_symptom_to_dx: int = Field(-1, ge=-1, le=14, description="Days from first symptom to diagnosis; -1 = none recorded")
+    days_symptom_to_dx: int = Field(
+        -1, ge=-1, le=14, description="Days from first symptom to diagnosis; -1 = none recorded"
+    )
     has_difficulty_breathing: bool = False
     contraindication_level: int = Field(0, ge=0, le=3, description="0 none, 1 low, 2 medium, 3 high")
     num_visits_prior_year: int = Field(0, ge=0, le=366)
@@ -86,11 +107,11 @@ class BatchPredictRequest(BaseModel):
 
 
 class ActionType(str, Enum):
-    acknowledged = "acknowledged"          # clinician saw the alert, will review
-    prescribed = "prescribed"              # Drug A prescribed
-    not_appropriate = "not_appropriate"    # clinical reason not to treat
+    acknowledged = "acknowledged"  # clinician saw the alert, will review
+    prescribed = "prescribed"  # Drug A prescribed
+    not_appropriate = "not_appropriate"  # clinical reason not to treat
     patient_declined = "patient_declined"
-    dismissed = "dismissed"                # alert not useful
+    dismissed = "dismissed"  # alert not useful
 
 
 class ActionRequest(BaseModel):
@@ -117,6 +138,7 @@ class Eligibility(BaseModel):
 
     Computed by the API from params.yaml so the explanation always matches the
     rule actually applied."""
+
     age: int
     min_age: int = Field(description="Minimum age for Drug A")
     high_risk_age: int = Field(description="Age at which a patient is high risk on age alone")

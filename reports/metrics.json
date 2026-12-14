@@ -1,5 +1,5 @@
 {
-  "model_version": "202612130736-logistic_regression-63f94630",
+  "model_version": "202612131619-logistic_regression-63f94630",
   "champion": "logistic_regression",
   "split": {
     "population": "eligible",
@@ -34,9 +34,9 @@
       "treated_rate": 0.20309477756286268,
       "roc_auc": 0.6812297734627832,
       "pr_auc": 0.3221115044463668,
-      "brier": 0.15451947630982807,
-      "log_loss": 0.478124739751635,
-      "mean_predicted": 0.20903258973993152
+      "brier": 0.1545194763100383,
+      "log_loss": 0.4781247397522094,
+      "mean_predicted": 0.2090325897434997
     },
     "gradient_boosting": {
       "n": 517,

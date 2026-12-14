@@ -9,6 +9,7 @@ In production this class would be replaced by one that reads features from the
 EMR / feature store for a single patient at diagnosis time and scores on demand
 — the API routes would not change, because they only use this interface.
 """
+
 from __future__ import annotations
 
 import logging
@@ -32,11 +33,15 @@ class PatientRepository:
         self._features = features.set_index("PATIENT_ID")
         self._scored = scored.set_index("PATIENT_ID")
         self.model = model
-        logger.info("patient repository ready: %d patients, %d eligible, %d flagged",
-                    len(scored), int(scored["is_eligible"].sum()), int(scored["alert"].sum()))
+        logger.info(
+            "patient repository ready: %d patients, %d eligible, %d flagged",
+            len(scored),
+            int(scored["is_eligible"].sum()),
+            int(scored["alert"].sum()),
+        )
 
     @classmethod
-    def from_directory(cls, data_dir: Path, model: AlertModel) -> "PatientRepository":
+    def from_directory(cls, data_dir: Path, model: AlertModel) -> PatientRepository:
         tables = RawTables(**{t: read_table(Path(data_dir) / f"{t}.parquet", "clean") for t in TABLES})
         features = build_features(tables.fact_txn, tables.dim_patient, tables.dim_physician)
         return cls(features, model)

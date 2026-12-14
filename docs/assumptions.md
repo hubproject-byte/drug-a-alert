@@ -320,3 +320,24 @@ Docker packages each part of the system with everything it needs, so it runs the
 server. `docker compose up --build` starts three boxes in order: one that prepares the data and trains the
 model then stops, the API that serves predictions (only once training succeeded), and the website (only once
 the API is healthy). A built-in check (`smoke_test`) proves the API works from inside its box.
+
+
+## CI/CD
+
+Full details: `docs/ci-cd.md`.
+
+| # | Decision | Why |
+|---|---|---|
+| 1 | Four CI jobs: backend, pipeline, frontend, then containers | Fast feedback in parallel; containers only built once code is known-good |
+| 2 | **Model quality gate** in CI (ROC-AUC ≥ 0.65, alert precision ≥ 85%) | A code or rule change that quietly makes the model worse fails the build, like a failing test |
+| 3 | Real images built and **smoke-tested in CI** | Proves the shipped artifact works, not just the source code |
+| 4 | Images tagged with the **commit SHA** | Every deployment traces to exact code; rollback = redeploy previous SHA |
+| 5 | ruff lint + format enforced; formatting applied once in its own commit | Style is automatic, not a code-review topic; behaviour changes stay readable in diffs |
+| 6 | Fail on `FutureWarning`, not every warning | Catches library changes that will break us (sklearn `C`→`alpha`) without noise from harmless deprecations |
+| 7 | Dependabot, PR template, optional pre-commit | Dependencies stay current and tested; every PR answers the same quality questions |
+
+### CI/CD in plain language
+Every time someone proposes a change, GitHub automatically checks it: the code style, all the tests, a full
+retraining of the model (which must still be at least as good as agreed), and the real Docker containers
+started and tested. Only if everything passes can the change be merged. This means mistakes are caught by
+machines in minutes, not by users in production.
