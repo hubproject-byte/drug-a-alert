@@ -6,7 +6,7 @@
 # Using one image guarantees training and serving run the exact same code and
 # library versions (no training/serving skew from mismatched environments).
 
-FROM python:3.12-slim AS runtime
+FROM python:3.13-slim AS runtime
 
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
