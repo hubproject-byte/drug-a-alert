@@ -2,10 +2,45 @@
 
 [![CI](https://github.com/hubproject-byte/drug-a-alert/actions/workflows/ci.yml/badge.svg)](https://github.com/hubproject-byte/drug-a-alert/actions/workflows/ci.yml)
 
-EMR alert that flags patients diagnosed with Disease X who are **eligible for Drug A but unlikely to be
-treated**, so the doctor can act at the point of diagnosis.
+An EMR alert that flags patients diagnosed with Disease X who are **eligible for Drug A but unlikely to be
+treated**, so the clinician can consider it at the point of diagnosis — plus a worklist where care teams see
+*why* each patient was flagged and record what they did.
 
 ![Worklist and patient panel](docs/images/ui-worklist-patient.png)
+
+## Results at a glance
+
+| | |
+|---|---|
+| Data | 115k medical events → **4,020** diagnosed patients → **2,701** eligible → **1,173** flagged |
+| The gap | **80%** of eligible patients (2,155) were not treated |
+| Model | Logistic Regression — holdout ROC-AUC **0.68**, well calibrated (20.9% predicted vs 20.3% actual) |
+| Benchmark | 6 model families tuned with HyperOpt (XGBoost, LightGBM, RF, MLP, …): best only **+0.005** AUC over 25 splits → simplest, most explainable model kept |
+| Alert precision | At the 15% threshold, **90%** of alerts point at truly untreated patients (vs 80% if everyone were alerted) |
+| Strongest driver | Place of diagnosis — ER/hospital/lab patients are treated far less often than office or telehealth |
+| Quality | 57 backend + 11 UI tests; CI with lint, coverage, **model quality gate** and containerised smoke test |
+
+## Where to find each deliverable
+
+| Exercise requirement | Where |
+|---|---|
+| 1 · Data cleaning | `src/drug_a_alert/data/clean.py` · decisions in [`docs/assumptions.md`](docs/assumptions.md#step-1--data-cleaning) |
+| 2 · model_table (one row per patient, ≥ 2 extra features) | [`deliverables/model_table.csv`](deliverables/model_table.csv) · `features/build_model_table.py` · [assumptions](docs/assumptions.md#step-2--building-model_table) |
+| 3a · Classification model | `src/drug_a_alert/models/` |
+| 3b · Why this model | [`docs/adr/0002-model-selection.md`](docs/adr/0002-model-selection.md) · [`reports/model_benchmark.md`](reports/model_benchmark.md) |
+| 3c · Performance | [`reports/model_report.md`](reports/model_report.md) (metrics, calibration, threshold trade-off, importance) |
+| 4a · Architecture (data, inference, errors, monitoring) | [`docs/architecture.md`](docs/architecture.md) |
+| 4b · Clean, documented Python | `src/drug_a_alert/` · `tests/` |
+| 4c · REST API (FastAPI) | `src/drug_a_alert/api/` · [`docs/api.md`](docs/api.md) · live docs at `/docs` |
+| 4d · Architecture decision record | [`docs/adr/`](docs/adr/) — 0001 pipeline, 0002 model, **0003 application (monolith vs microservices)** |
+| 4e · UI for business users | `frontend/` |
+| 4f · Tech stack and maintainability | [ADR 0003](docs/adr/0003-application-architecture.md) |
+| 5 · Containerisation | `Dockerfile`, `frontend/Dockerfile`, `docker-compose.yml` · [`docs/deployment.md`](docs/deployment.md) |
+| 6 · Versioning (code, data, models; branching, merging, conflicts) | [`docs/versioning.md`](docs/versioning.md) |
+| 7 · Team structure, standards, review, quality gates, CI/CD, monitoring, onboarding, mentoring | [`docs/team-and-engineering.md`](docs/team-and-engineering.md) · [`CONTRIBUTING.md`](CONTRIBUTING.md) |
+| Optional · CI/CD | [`.github/workflows/ci.yml`](.github/workflows/ci.yml) · [`docs/ci-cd.md`](docs/ci-cd.md) |
+| Architecture diagram | [`docs/images/architecture-overview.png`](docs/images/architecture-overview.png) |
+| Presentation | [`deliverables/Drug-A-treatment-gap-alerts.pdf`](deliverables/Drug-A-treatment-gap-alerts.pdf) 
 
 ## Quick start with Docker (recommended)
 
@@ -14,107 +49,37 @@ docker compose up --build
 ```
 
 Open **http://localhost:8080** (UI) and **http://localhost:8000/docs** (API). The first run cleans the data
-and trains the model inside a container (~15 s), then starts the API and UI. Check the API from inside its
-container:
+and trains the model inside a container (~15 s), then starts the API and the UI. Prove the API works from
+inside its container:
 
 ```bash
 docker compose exec api python -m drug_a_alert.api.smoke_test     # 11/11 checks passed
 ```
 
-Details: [`docs/deployment.md`](docs/deployment.md).
+Stop with `docker compose down` (add `-v` to also delete the trained model and recorded actions).
 
 ## Quick start without Docker
 
+Python 3.10+ and Node 20+.
+
 ```bash
-python -m venv .venv
-source .venv/bin/activate            # Windows: .venv\Scripts\activate
+python -m venv .venv && source .venv/bin/activate     # Windows: .venv\Scripts\activate
 pip install -e ".[dev]"
+python -m drug_a_alert.pipeline all                   # raw Excel -> clean data -> model_table -> model + report
 
-python -m drug_a_alert.pipeline all  # raw Excel -> cleaned data -> model_table -> trained model
-pytest                               # run the tests
+uvicorn drug_a_alert.api.app:app --reload             # terminal 1: API on :8000
+cd frontend && npm install && npm run dev             # terminal 2: UI on :5173
 ```
 
-Outputs:
-- `data/interim/*.parquet` — cleaned tables (stage `clean`)
-- `data/processed/model_table.parquet` — model_table for training (stage `features`)
-- `deliverables/model_table.csv` — model_table deliverable
-- `models/alert_model.joblib` — trained model + metadata (stage `train`)
-- `reports/model_report.md` — model performance report with figures (stage `train`)
-
-Run one stage on its own: `python -m drug_a_alert.pipeline clean`, `... features` or `... train`.
-With [DVC](https://dvc.org) installed, `dvc repro` re-runs only stages whose inputs changed.
-
-## Project structure
-
-```
-params.yaml                 business rules & feature parameters (edit here, not in code)
-dvc.yaml                    pipeline stages for DVC
-src/drug_a_alert/
-  config.py                 paths, data contract, params loader
-  io.py                     Parquet read/write between stages
-  pipeline.py               batch pipeline runner (CLI)
-  data/sources.py           where raw data comes from (Excel now, warehouse later)
-  data/clean.py             Step 1 — cleaning + validation (pure functions)
-  features/build_model_table.py   Step 2 — features + model_table (pure functions)
-  models/train.py           Step 3 — train, compare, select (LR vs Gradient Boosting)
-  models/evaluate.py        Step 3 — metrics, threshold table, importance, figures
-  models/alert_model.py     the deployable model: predict, explain, alert decision
-  models/report.py          writes reports/model_report.md and metrics.json
-  api/app.py                FastAPI routes, middleware, error handling, app factory
-  api/schemas.py            request/response contract (Pydantic)
-  api/repository.py         patient data access (EMR stand-in)
-  api/actions.py            alert action store (SQLite)
-  api/monitoring.py         request and model metrics
-  api/smoke_test.py         end-to-end check of a running API (used in Docker and CI)
-frontend/                   React + TypeScript UI (Vite)
-  src/components/           Worklist, PatientPanel, LikelihoodScale, Drivers, ActionForm, ScorePatient, ModelPage
-  src/lib/                  typed API client, types, formatting
-Dockerfile                  API + pipeline image
-docker-compose.yml          pipeline -> api -> ui, one command
-frontend/Dockerfile         UI image (Node build -> nginx)
-frontend/nginx.conf         serves UI, proxies /api to the API
-tests/                      unit tests
-docs/assumptions.md         every data/modelling decision, technical + plain language
-docs/adr/                   architecture decision records
-deliverables/               files submitted with the exercise
-reports/                    model report, metrics, figures, benchmark (auto-generated)
-experiments/                one-off analyses (model benchmark) — not part of the product
-```
-
-## Design
-
-See [`docs/adr/0001-data-pipeline-design.md`](docs/adr/0001-data-pipeline-design.md) for how the pipeline is
-built for production and scale (stages, Parquet, shared feature code for training and real-time scoring,
-config-driven rules, DVC, scaling path).
-
-## Model
-
-Logistic Regression (champion) vs Gradient Boosting, trained on eligible patients, tested on the latest
-~20% of diagnoses. Holdout ROC-AUC ≈ 0.68, well calibrated; at the 0.15 alert threshold ~90% of alerts point at
-truly untreated patients (vs 80% baseline). See [`reports/model_report.md`](reports/model_report.md) and
-[`docs/adr/0002-model-selection.md`](docs/adr/0002-model-selection.md).
-
-A benchmark of 6 model families (XGBoost, LightGBM, Random Forest, neural network, …) tuned with HyperOpt
-found no meaningful gain over Logistic Regression (best: +0.005 ROC-AUC over 25 splits) —
-[`reports/model_benchmark.md`](reports/model_benchmark.md). Re-run it:
-`pip install -e ".[experiments]"` then `python experiments/model_benchmark.py` (~5 min).
-## Run the application (API + UI)
-
-Two services, two terminals. Run the pipeline first so the model and data exist.
+Tests and checks (same as CI):
 
 ```bash
-# Terminal 1 — API on http://localhost:8000  (interactive docs: /docs)
-uvicorn drug_a_alert.api.app:app --reload
-
-# Terminal 2 — UI on http://localhost:5173  (needs Node 20+)
-cd frontend
-npm install
-npm run dev
+ruff check . && ruff format --check .
+pytest --cov                                          # 57 tests
+cd frontend && npm test && npm run typecheck          # 11 tests
 ```
 
-Open http://localhost:5173. The UI forwards `/api` calls to the API, so no extra configuration is needed.
-
-Try the API directly:
+Score a patient from the command line:
 
 ```bash
 curl -X POST http://localhost:8000/api/v1/predict -H "Content-Type: application/json" \
@@ -122,47 +87,77 @@ curl -X POST http://localhost:8000/api/v1/predict -H "Content-Type: application/
        "location_type":"EMERGENCY ROOM - HOSPITAL","insurance_type":"MEDICARE","has_diabetes":true}'
 ```
 
-Tests: `pytest` (backend, 53) and `cd frontend && npm test` (UI, 6).
-
-## Architecture
-
-Monorepo with two services: a **FastAPI** service (validation, scoring, explanations, worklist, alert
-actions, health and metrics) and a **React + TypeScript** UI. Both share one repo and CI; each runs in its own
-container and can be scaled or released separately.
+## How it works
 
 ![Architecture](docs/images/architecture-overview.png)
 
-- [`docs/architecture.md`](docs/architecture.md) — components, request flow, error handling, monitoring, scaling
-- [`docs/api.md`](docs/api.md) — endpoints, request/response examples, status codes, configuration
-- [`docs/adr/0003-application-architecture.md`](docs/adr/0003-application-architecture.md) — monorepo vs monolith vs microservices, stack choice
-## Deployment
+1. **Pipeline** (`python -m drug_a_alert.pipeline all`) — cleans the raw tables, builds one summary row per
+   patient using only what was known **at diagnosis**, trains and compares models on a time-based holdout,
+   and writes a versioned model and an auto-generated report. Stages hand off through Parquet; business rules
+   live in `params.yaml`; `dvc.yaml` versions data and models.
+2. **Alert rule** — `alert = eligible AND likelihood < 15%`, where eligible = age ≥ 12 AND (age ≥ 65 OR a
+   high-risk condition). Eligibility is a business rule computed by the API, never learned or accepted from callers.
+3. **API** (FastAPI) — validates input, applies the rule, scores, explains (what-if against a typical patient),
+   serves the worklist, records clinician actions with the model version, exposes `/health` and `/metrics`.
+4. **UI** (React + TypeScript) — worklist of flagged patients; each patient shows the likelihood like a lab
+   result, a checklist of *why* they are flagged, the main drivers, and buttons to record the outcome.
+5. **Delivery** — two containers (API + pipeline image, nginx UI) via `docker-compose.yml`; GitHub Actions runs
+   lint, tests, a full retrain with a model quality gate, and a containerised smoke test on every PR.
 
-Two images (API + pipeline in Python; UI on nginx) orchestrated by `docker-compose.yml`: a one-off `pipeline`
-job trains the model into a shared volume, the `api` starts once it succeeds, the `ui` once the API is healthy.
-Non-root containers, healthchecks, environment-variable configuration, persistent action store.
-See [`docs/deployment.md`](docs/deployment.md) for commands, volumes and the path to production.
-## CI/CD
+Details: [`docs/architecture.md`](docs/architecture.md) · [`docs/api.md`](docs/api.md) ·
+ADRs [0001](docs/adr/0001-data-pipeline-design.md) · [0002](docs/adr/0002-model-selection.md) ·
+[0003](docs/adr/0003-application-architecture.md).
 
-Every pull request runs four GitHub Actions jobs — **backend** (ruff lint/format, 57 tests, coverage ≥ 75%),
-**pipeline** (full training run + model quality gate: ROC-AUC ≥ 0.65, alert precision ≥ 85%), **frontend**
-(typecheck, tests, build) — and then **containers** (build the real images, start the stack, run the 11-check
-smoke test). Verified images from `main` are pushed to ghcr.io tagged with the commit SHA. Dependabot keeps
-dependencies current. See [`docs/ci-cd.md`](docs/ci-cd.md).
+## Key assumptions
 
-```bash
-ruff check . && ruff format --check .    # same lint/format rules as CI
-pytest --cov                             # tests + coverage
+All decisions, with technical and plain-language explanations: [`docs/assumptions.md`](docs/assumptions.md).
+
+| Topic | Assumption |
+|---|---|
+| Diagnosis date | Earliest `DISEASE_X` record per patient |
+| Target | `TARGET = 1` if the patient has any Drug A record (89% are within 0–5 days of diagnosis) |
+| Eligibility | "Over 12" read as **age ≥ 12**; age = diagnosis year − birth year |
+| High-risk conditions | All 6 conditions in the data count (Data Dictionary defines every CONDITIONS row as high risk); `DISEASE_X` excluded. Lung disease, cancer and smoking are not in the data |
+| No future information | Features use only records on or before diagnosis; symptoms from the 14 days before |
+| Model population | Trained and evaluated on eligible patients only (who the alert can fire for) |
+| Threshold | 15%, configurable in `params.yaml` — a business decision; trade-off table in the model report |
+| Patient data in the app | The cleaned case-study data stands in for the EMR; the actual outcome is not shown in the UI |
+
+## Handoff: taking this to production
+
+What a team would do next (details in [`docs/deployment.md`](docs/deployment.md) and
+[`docs/team-and-engineering.md`](docs/team-and-engineering.md#9-how-id-lead-the-first-90-days)):
+
+| Area | Now (prototype) | Production |
+|---|---|---|
+| Identity | Name entered once in the UI | Hospital SSO; API takes identity from the token |
+| Patient data | Case-study tables scored at start-up | Per-patient features from the EMR / feature store at diagnosis (CDS Hooks) |
+| Action store | SQLite volume | Managed Postgres with audit log |
+| Models | Versioned artifact + CI quality gate | Model registry, scheduled retraining, canary promotion, rollback |
+| Deployment | Docker Compose; images pushed to ghcr.io | Kubernetes / managed containers, staging → approval → production |
+| Monitoring | `/health`, `/metrics`, structured logs | Dashboards and alerts: latency, errors, data drift, alert rate, acceptance rate |
+
+**Known limitations:** moderate accuracy (ROC-AUC ≈ 0.68) — the model prioritises, the clinician decides;
+data covers Apr–Jun 2022 only; missing physician/location data strongly predicts "not treated" (partly a
+data-quality signal); associations, not causes.
+
+## Project structure
+
 ```
-
-## Versioning
-
-Git for code and rules, DVC for data and model files, a version stamp on every model that is returned with
-every prediction and stored with every clinician action — so any alert can be traced to the exact code, data
-and model behind it. Short-lived branches, PRs with review and green CI, Conventional Commits, semantic
-version tags. See [`docs/versioning.md`](docs/versioning.md) (incl. how to resolve merge conflicts).
-
-## Team and engineering standards
-
-Team structure, engineering standards, code review rules, quality gates, monitoring, onboarding and mentoring:
-[`docs/team-and-engineering.md`](docs/team-and-engineering.md). Day-to-day workflow for contributors:
-[`CONTRIBUTING.md`](CONTRIBUTING.md).
+params.yaml                 business rules & feature parameters (edit here, not in code)
+dvc.yaml                    pipeline stages for DVC (data + model versioning)
+src/drug_a_alert/
+  config.py                 paths, data contract, params loader
+  pipeline.py               batch pipeline runner (clean / features / train / all)
+  data/                     sources (Excel now, warehouse later), cleaning + validation
+  features/                 model_table: one row per patient at diagnosis
+  models/                   training, evaluation, report, AlertModel (predict + explain)
+  api/                      FastAPI app, schemas, patient repository, action store, monitoring, smoke test
+frontend/                   React + TypeScript UI (Vite), Dockerfile, nginx.conf
+tests/                      backend tests (pytest)
+experiments/                model benchmark (6 model families, HyperOpt)
+deliverables/model_table.csv
+reports/                    model report, metrics, figures, benchmark (auto-generated)
+docs/                       architecture, API, deployment, CI/CD, versioning, team, assumptions, ADRs
+Dockerfile, docker-compose.yml, .github/ (CI, Dependabot, PR template, CODEOWNERS)
+```
