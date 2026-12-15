@@ -6,7 +6,7 @@
 # Using one image guarantees training and serving run the exact same code and
 # library versions (no training/serving skew from mismatched environments).
 
-FROM python:3.12-slim AS runtime
+FROM python:3.15-slim AS runtime
 
 # Links the published image to the GitHub repository (required for ghcr.io
 # packages pushed by the CI workflow's token to be writable by this repo).
