@@ -82,6 +82,12 @@ class TrainParams:
 
 
 @dataclass(frozen=True)
+class QualityGate:
+    min_roc_auc: float = 0.65
+    min_alert_precision: float = 0.85
+
+
+@dataclass(frozen=True)
 class AlertParams:
     threshold: float = 0.15
 
@@ -92,6 +98,7 @@ class Params:
     features: FeatureParams
     train: TrainParams = field(default_factory=TrainParams)
     alert: AlertParams = field(default_factory=AlertParams)
+    quality_gate: QualityGate = field(default_factory=QualityGate)
 
 
 @lru_cache
@@ -110,6 +117,7 @@ def load_params(path: Path = PARAMS_PATH) -> Params:
         ),
         train=_train_params(raw.get("train", {})),
         alert=AlertParams(**raw.get("alert", {})),
+        quality_gate=QualityGate(**raw.get("quality_gate", {})),
     )
     if params.train.population not in {"eligible", "all"}:
         raise ValueError("train.population must be 'eligible' or 'all'")

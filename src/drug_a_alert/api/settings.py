@@ -21,6 +21,9 @@ class Settings:
         default_factory=lambda: Path(os.getenv("MODEL_PATH", config.MODELS_DIR / "alert_model.joblib"))
     )
     data_dir: Path = field(default_factory=lambda: Path(os.getenv("DATA_DIR", config.INTERIM_DIR)))
+    model_history_path: Path = field(
+        default_factory=lambda: Path(os.getenv("MODEL_HISTORY_PATH", config.MODELS_DIR / "history.jsonl"))
+    )
     actions_db: Path = field(
         default_factory=lambda: Path(os.getenv("ACTIONS_DB", config.PROJECT_ROOT / "data" / "app" / "actions.db"))
     )

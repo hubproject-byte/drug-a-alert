@@ -247,3 +247,42 @@ def test_action_requires_a_reviewer_name(client):
     r = client.post("/api/v1/patients/1/actions", json={"action": "acknowledged"})
     assert r.status_code == 422 and r.json()["detail"][0]["loc"][-1] == "user"
     assert client.post("/api/v1/patients/1/actions", json={"action": "acknowledged", "user": "    "}).status_code == 422
+
+
+# ------------------------------ model history ------------------------------ #
+def _history_client(model, path):
+    app = create_app(Settings(model_history_path=path), model=model, load_on_startup=False)
+    return TestClient(app)
+
+
+def test_model_history_falls_back_to_serving_model(model, tmp_path):
+    with _history_client(model, tmp_path / "history.jsonl") as c:
+        body = c.get("/api/v1/model/history").json()
+    assert body["serving_version"] == model.version
+    assert [v["status"] for v in body["versions"]] == ["serving"]
+    assert body["note"] and "retrain" in body["note"]
+    assert {"roc_auc", "alert_precision", "alert_recall", "alert_f1"} <= set(body["versions"][0]["metrics"])
+    assert {m["key"] for m in body["metrics"]} >= {"roc_auc", "brier"}
+
+
+def test_model_history_marks_previous_serving_and_newer(model, tmp_path):
+    import json
+
+    from drug_a_alert.config import load_params
+    from drug_a_alert.models.registry import append_history, record_from_metadata
+
+    gate = load_params().quality_gate
+    serving = record_from_metadata(model.metadata, gate)
+    older = {**serving, "model_version": "older", "trained_at": "2000-01-01T00:00:00+00:00"}
+    newer = {**serving, "model_version": "newer", "trained_at": "2999-01-01T00:00:00+00:00"}
+    for rec in (older, serving, newer):
+        append_history(tmp_path, json.loads(json.dumps(rec)))
+    with _history_client(model, tmp_path / "history.jsonl") as c:
+        body = c.get("/api/v1/model/history").json()
+    assert [(v["model_version"], v["status"]) for v in body["versions"]] == [
+        ("newer", "newer_not_serving"),
+        (model.version, "serving"),
+        ("older", "previous"),
+    ]
+    assert body["note"] is None
+    assert body["quality_gate"]["min_roc_auc"] == gate.min_roc_auc

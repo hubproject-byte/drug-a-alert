@@ -229,6 +229,35 @@ class ModelInfo(BaseModel):
     features: dict
 
 
+class MetricInfo(BaseModel):
+    key: str
+    label: str
+    higher_is_better: bool | None = Field(description="None = a volume, neither better nor worse")
+
+
+class ModelRun(BaseModel):
+    model_version: str
+    model_type: str
+    trained_at: str | None
+    git_commit: str | None
+    training_data_sha256: str | None
+    alert_threshold: float | None
+    n_train: int | None
+    n_holdout: int | None
+    cv_roc_auc: float | None
+    metrics: dict[str, float | None]
+    passes_gate: bool
+    status: str = Field(description="serving | newer_not_serving | previous")
+
+
+class ModelHistory(BaseModel):
+    serving_version: str
+    quality_gate: dict[str, float]
+    metrics: list[MetricInfo]
+    versions: list[ModelRun] = Field(description="Newest first")
+    note: str | None = None
+
+
 class Health(BaseModel):
     status: str
     model_loaded: bool

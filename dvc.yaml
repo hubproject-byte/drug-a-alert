@@ -39,6 +39,8 @@ stages:
       - alert
     outs:
       - models/alert_model.joblib
+      - models/history.jsonl:
+          persist: true   # append-only run history: keep earlier runs when the stage re-runs
       - models/metadata.json:
           cache: false
       - reports/figures:
