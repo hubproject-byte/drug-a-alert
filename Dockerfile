@@ -8,6 +8,12 @@
 
 FROM python:3.12-slim AS runtime
 
+# Links the published image to the GitHub repository (required for ghcr.io
+# packages pushed by the CI workflow's token to be writable by this repo).
+LABEL org.opencontainers.image.source="https://github.com/hubproject-byte/drug-a-alert" \
+      org.opencontainers.image.description="Drug A alert: training pipeline and prediction API" \
+      org.opencontainers.image.licenses="UNLICENSED"
+
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
     PIP_NO_CACHE_DIR=1 \

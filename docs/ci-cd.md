@@ -48,8 +48,14 @@ running anything.
      `Frontend — typecheck, tests, build`, `Containers — build, run, smoke test`
    - Require branches to be up to date before merging
    - Do not allow bypassing the above settings
-2. **Settings → Actions → General → Workflow permissions:** "Read and write" is not needed — the workflow
-   requests `packages: write` only for the image push job.
+2. **Settings → Actions → General → Workflow permissions:** select **"Read and write permissions"** so the
+   image-publish step on `main` can create packages in ghcr.io (the job itself only requests
+   `packages: write`).
+3. If `drug-a-alert-api` / `drug-a-alert-ui` already exist under **Packages** (e.g. from a failed first push):
+   **Package settings → Manage Actions access → Add repository → drug-a-alert (Write)**.
+
+Both Dockerfiles carry the label `org.opencontainers.image.source` pointing at this repository; ghcr.io uses
+it to link new packages to the repo automatically.
 
 ## Continuous delivery (next step)
 
