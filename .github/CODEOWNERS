@@ -1,0 +1,28 @@
+# Who must review what. GitHub requests these reviewers automatically on PRs that
+# touch matching files; with branch protection ("Require review from Code Owners")
+# their approval is required.
+#
+# Today one person owns everything. As the team grows, replace with team handles,
+# e.g. @org/ml-team, @org/backend, @org/frontend, @org/platform, @org/clinical-review.
+
+*                                   @hubproject-byte
+
+# Model and business rules — ML owner; rule changes also need product/clinical sign-off
+/params.yaml                        @hubproject-byte
+/src/drug_a_alert/features/         @hubproject-byte
+/src/drug_a_alert/models/           @hubproject-byte
+
+# API and data access — backend
+/src/drug_a_alert/api/              @hubproject-byte
+/src/drug_a_alert/data/             @hubproject-byte
+
+# UI — frontend
+/frontend/                          @hubproject-byte
+
+# Delivery — platform
+/.github/                           @hubproject-byte
+/Dockerfile                         @hubproject-byte
+/docker-compose.yml                 @hubproject-byte
+
+# Architecture decisions — tech lead
+/docs/adr/                          @hubproject-byte

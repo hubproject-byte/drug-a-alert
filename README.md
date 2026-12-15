@@ -7,8 +7,6 @@ treated**, so the doctor can act at the point of diagnosis.
 
 ![Worklist and patient panel](docs/images/ui-worklist-patient.png)
 
-> Work in progress — built step by step. Sections marked *(coming)* are added in later steps.
-
 ## Quick start with Docker (recommended)
 
 ```bash
@@ -156,4 +154,15 @@ ruff check . && ruff format --check .    # same lint/format rules as CI
 pytest --cov                             # tests + coverage
 ```
 
-## Versioning & team practices *(coming — Steps 6–7)*
+## Versioning
+
+Git for code and rules, DVC for data and model files, a version stamp on every model that is returned with
+every prediction and stored with every clinician action — so any alert can be traced to the exact code, data
+and model behind it. Short-lived branches, PRs with review and green CI, Conventional Commits, semantic
+version tags. See [`docs/versioning.md`](docs/versioning.md) (incl. how to resolve merge conflicts).
+
+## Team and engineering standards
+
+Team structure, engineering standards, code review rules, quality gates, monitoring, onboarding and mentoring:
+[`docs/team-and-engineering.md`](docs/team-and-engineering.md). Day-to-day workflow for contributors:
+[`CONTRIBUTING.md`](CONTRIBUTING.md).
