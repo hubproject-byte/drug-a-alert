@@ -20,6 +20,12 @@ export function ActionForm({ patientId, history, reviewer, onRecorded }: Props) 
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [saved, setSaved] = useState<string | null>(null);
+  const latest = history[0] ?? null; // history is newest first
+  // A closed alert shows its outcome; the form opens only to update it. "Acknowledged" means a
+  // decision is still pending, so the form stays open for it.
+  const closed = latest !== null && latest.action !== "acknowledged";
+  const [editing, setEditing] = useState(false);
+  const showForm = !closed || editing;
 
   const reasonRequired = choice !== null && NEEDS_REASON.includes(choice);
   const canSave = choice !== null && reviewer !== null && (!reasonRequired || reason.trim() !== "");
@@ -34,6 +40,7 @@ export function ActionForm({ patientId, history, reviewer, onRecorded }: Props) 
       setSaved(ACTION_LABELS[choice]);
       setChoice(null);
       setReason("");
+      setEditing(false);
       onRecorded();
     } catch (err) {
       setError(err instanceof ApiError ? err.message : "Couldn't save the action. Try again.");
@@ -44,7 +51,31 @@ export function ActionForm({ patientId, history, reviewer, onRecorded }: Props) 
 
   return (
     <section aria-labelledby="action-title">
-      <h3 id="action-title">Record action</h3>
+      <h3 id="action-title">{latest ? "Outcome" : "Record action"}</h3>
+      {latest && (
+        <div className={closed ? "outcome-box is-closed" : "outcome-box"} role="status">
+          <p className="outcome-title">
+            {closed ? "Alert closed: " : "In progress: "}
+            <strong>{ACTION_LABELS[latest.action]}</strong>
+          </p>
+          <p className="outcome-meta">
+            by {latest.user}, {formatDateTime(latest.created_at)}
+            {latest.reason && <>. Reason: {latest.reason}</>}
+          </p>
+          <p className="outcome-meta">
+            {closed
+              ? "No further action needed. Update it only if the situation changes."
+              : "Record the final outcome once it's decided."}
+          </p>
+          {closed && !editing && (
+            <button type="button" onClick={() => { setEditing(true); setSaved(null); }}>
+              Update outcome
+            </button>
+          )}
+        </div>
+      )}
+      {saved && !showForm && <p className="ok-text" role="status">Recorded: {saved}</p>}
+      {showForm && (
       <form onSubmit={save} className="action-form">
         <fieldset>
           <legend className="sr-only">Outcome</legend>
@@ -82,8 +113,13 @@ export function ActionForm({ patientId, history, reviewer, onRecorded }: Props) 
         </div>
         <div className="action-submit">
           <button type="submit" className="primary" disabled={!canSave || saving}>
-            {saving ? "Recording…" : "Record action"}
+            {saving ? "Recording…" : latest ? "Save new outcome" : "Record action"}
           </button>
+          {editing && (
+            <button type="button" onClick={() => { setEditing(false); setChoice(null); setReason(""); }}>
+              Cancel
+            </button>
+          )}
           {reviewer ? (
             <span className="muted small">Recorded as {reviewer}</span>
           ) : (
@@ -93,6 +129,7 @@ export function ActionForm({ patientId, history, reviewer, onRecorded }: Props) 
           {error && <span className="error-text" role="alert">{error}</span>}
         </div>
       </form>
+      )}
 
       {history.length > 0 && (
         <div className="history">
