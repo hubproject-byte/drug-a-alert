@@ -334,7 +334,7 @@ class Outcomes(BaseModel):
     top_reasons: dict[str, list[ReasonCount]]
     by_day: list[DayCount]
     recent: list[RecentAction]
-    demo_actions: int = Field(description="Actions recorded by the demo seed script (user 'demo-seed')")
+    demo_actions: int = Field(description="Counted outcomes that come from the demo seed script (user 'demo-seed')")
 
 
 class Health(BaseModel):

@@ -169,8 +169,10 @@ trained before the curve existed — retrain. The page is for exploring: the liv
 
 Summarises the latest action per **flagged** patient: `flagged`, `actioned`, `actioned_rate`, `prescribed`,
 `acceptance_rate` (prescribed ÷ actioned), `by_outcome`, `by_place` and `by_specialty` (top 8 groups),
-`top_reasons` (per not-prescribed outcome), `by_day`, the 10 most `recent` actions, and `demo_actions` (count
-recorded by the synthetic `demo-seed` user, so the UI can label them).
+`top_reasons` (per not-prescribed outcome), `by_day`, the 10 most `recent` actions, and `demo_actions` (how many of the
+counted outcomes were recorded by the synthetic `demo-seed` user, so the UI can label them). Each patient
+counts once, by their latest action: recording an action on a patient the demo seed already actioned replaces
+that outcome, so the totals don't change but the action appears in `recent`.
 
 For a demo, `python -m drug_a_alert.api.demo_seed` posts 150 synthetic actions through the API (needs the API
 running; fixed seed). Delete `data/app/actions.db` to start clean.

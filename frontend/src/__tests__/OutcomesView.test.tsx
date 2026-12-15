@@ -28,7 +28,7 @@ describe("OutcomesView", () => {
       by_outcome: { ...empty.by_outcome, prescribed: 1, dismissed: 3 },
     });
     render(<OutcomesView refreshKey={0} />);
-    expect(await screen.findByText(/4 synthetic demo actions/)).toBeTruthy();
+    expect(await screen.findByText(/4 synthetic demo outcomes/)).toBeTruthy();
     expect(screen.getByText("25.0%")).toBeTruthy();
   });
 });

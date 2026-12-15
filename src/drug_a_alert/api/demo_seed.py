@@ -18,6 +18,7 @@ import argparse
 import json
 import random
 import sys
+import urllib.error
 import urllib.request
 
 from drug_a_alert.api.outcomes import DEMO_USER
@@ -56,17 +57,31 @@ def main(argv=None) -> int:
     parser.add_argument("--n", type=int, default=150, help="number of open alerts to act on")
     parser.add_argument("--seed", type=int, default=7)
     args = parser.parse_args(argv)
-    base, rng = args.url.rstrip("/"), random.Random(args.seed)
+    base = args.url.rstrip("/")
+    try:
+        return _seed(base, args.n, random.Random(args.seed))
+    except urllib.error.URLError as exc:
+        print(
+            f"Could not reach the API at {base} ({getattr(exc, 'reason', exc)}).\n"
+            "Start it first in another terminal and wait for 'Uvicorn running':\n"
+            "    uvicorn drug_a_alert.api.app:app --reload\n"
+            "Running with Docker? Use: docker compose exec api python -m drug_a_alert.api.demo_seed\n"
+            "API on another address? Add --url, e.g. --url http://localhost:8001",
+            file=sys.stderr,
+        )
+        return 1
 
+
+def _seed(base: str, n: int, rng: random.Random) -> int:
     ids: list[int] = []
     offset = 0
-    while len(ids) < args.n:
+    while len(ids) < n:
         page = _call(base, "GET", f"/api/v1/patients?flagged=true&status=open&limit=200&offset={offset}")
         ids += [i["patient_id"] for i in page["items"]]
         offset += 200
         if offset >= page["total"]:
             break
-    chosen = rng.sample(ids, min(args.n, len(ids)))
+    chosen = rng.sample(ids, min(n, len(ids)))
     outcomes, weights = zip(*OUTCOME_WEIGHTS.items(), strict=True)
     for pid in chosen:
         action = rng.choices(outcomes, weights)[0]

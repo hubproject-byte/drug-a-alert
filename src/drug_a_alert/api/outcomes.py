@@ -84,5 +84,6 @@ def summarise(actions: list[dict], worklist: pd.DataFrame, top_n: int = 5) -> di
             {k: a[k] for k in ("id", "patient_id", "action", "reason", "user", "created_at", "likelihood")}
             for a in recent
         ],
-        "demo_actions": sum(1 for a in actions if a.get("user") == DEMO_USER),
+        # Counted outcomes that are synthetic: a real action on the same patient replaces the demo one
+        "demo_actions": sum(1 for a in on_alerts if a.get("user") == DEMO_USER),
     }
