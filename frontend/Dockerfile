@@ -12,6 +12,12 @@ RUN npm run build
 
 # ---- serve ----
 FROM nginx:1.27-alpine
+
+# Links the published image to the GitHub repository (required for ghcr.io
+# packages pushed by the CI workflow's token to be writable by this repo).
+LABEL org.opencontainers.image.source="https://github.com/hubproject-byte/drug-a-alert" \
+      org.opencontainers.image.description="Drug A alert: worklist UI" \
+      org.opencontainers.image.licenses="UNLICENSED"
 COPY nginx.conf /etc/nginx/conf.d/default.conf
 COPY --from=build /app/dist /usr/share/nginx/html
 EXPOSE 80
