@@ -18,7 +18,7 @@ from __future__ import annotations
 import hashlib
 import logging
 import subprocess
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import datetime, timezone
 
 import pandas as pd
@@ -26,14 +26,19 @@ import sklearn
 from sklearn.compose import ColumnTransformer
 from sklearn.ensemble import HistGradientBoostingClassifier
 from sklearn.linear_model import LogisticRegression
-from sklearn.model_selection import GridSearchCV, StratifiedKFold
+from sklearn.model_selection import GridSearchCV, StratifiedKFold, cross_val_predict
 from sklearn.pipeline import Pipeline
 from sklearn.preprocessing import OneHotEncoder, StandardScaler
 
 from drug_a_alert import config
 from drug_a_alert.config import Params, load_params
 from drug_a_alert.models.alert_model import AlertModel
-from drug_a_alert.models.evaluate import classification_metrics
+from drug_a_alert.models.evaluate import (
+    best_f1_threshold,
+    classification_metrics,
+    classification_summary,
+    majority_baseline,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -156,6 +161,7 @@ class TrainingResult:
     holdout_frame: pd.DataFrame  # holdout rows + both candidates' predictions
     holdout_models: dict  # per candidate: pipeline fitted on train period only
     split: dict
+    classification: dict = field(default_factory=dict)  # accuracy/precision/recall/F1 views (holdout)
 
 
 def train(table: pd.DataFrame, params: Params | None = None) -> TrainingResult:
@@ -203,6 +209,29 @@ def train(table: pd.DataFrame, params: Params | None = None) -> TrainingResult:
     champion = choose_champion({k: v["roc_auc"] for k, v in holdout.items()}, p.train.champion_margin)
     logger.info("champion: %s", MODEL_NAMES[champion])
 
+    # Classic classification metrics on the holdout. The F1-optimal cut-off is chosen on
+    # out-of-fold predictions from the TRAINING period, so the holdout F1 is not flattered.
+    oof = cross_val_predict(sklearn.base.clone(fitted[champion]), X_tr, y_tr, cv=cv, method="predict_proba")[:, 1]
+    f1_cut = best_f1_threshold(y_tr, oof)
+    p_te = holdout_frame[f"pred_{champion}"].to_numpy()
+    classification = {
+        "baseline": majority_baseline(y_te),
+        "treated_at_0_5": classification_summary(y_te, p_te, 0.5, "treated"),
+        "treated_at_f1_threshold": classification_summary(y_te, p_te, f1_cut, "treated"),
+        "alert": classification_summary(y_te, p_te, p.alert.threshold, "untreated"),
+    }
+    logger.info(
+        "holdout accuracy %.3f (baseline %.3f) | treated F1 %.3f at %.2f (chosen on training) | "
+        "alert precision %.3f recall %.3f F1 %.3f",
+        classification["treated_at_f1_threshold"]["accuracy"],
+        classification["baseline"]["accuracy"],
+        classification["treated_at_f1_threshold"]["f1"],
+        f1_cut,
+        classification["alert"]["precision"],
+        classification["alert"]["recall"],
+        classification["alert"]["f1"],
+    )
+
     # Final production model: champion's best settings, re-fitted on all eligible patients
     X_all, y_all = to_xy(data, p)
     final = sklearn.base.clone(fitted[champion]).fit(X_all, y_all)
@@ -217,6 +246,7 @@ def train(table: pd.DataFrame, params: Params | None = None) -> TrainingResult:
         "holdout_treated_rate": float(y_te.mean()),
     }
     metadata = _metadata(table, data, champion, cv_results, holdout, split, p)
+    metadata["classification_holdout"] = classification
     model = AlertModel(
         pipeline=final,
         categorical_features=list(p.train.categorical_features),
@@ -225,7 +255,7 @@ def train(table: pd.DataFrame, params: Params | None = None) -> TrainingResult:
         reference_values=reference_values(X_all, p),
         metadata=metadata,
     )
-    return TrainingResult(model, champion, cv_results, holdout, holdout_frame, fitted, split)
+    return TrainingResult(model, champion, cv_results, holdout, holdout_frame, fitted, split, classification)
 
 
 def _metadata(table, data, champion, cv_results, holdout, split, p: Params) -> dict:

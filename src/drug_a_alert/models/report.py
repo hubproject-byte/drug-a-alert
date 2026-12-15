@@ -26,6 +26,7 @@ def write_metrics(result: TrainingResult, importance: pd.DataFrame, path: Path) 
         "alert_at_threshold": {
             k: (float(v) if k != "alerts" and k != "treated_alerted" else int(v)) for k, v in at.items()
         },
+        "classification": result.classification,
         "feature_importance": importance.round(4).to_dict(orient="records"),
     }
     Path(path).parent.mkdir(parents=True, exist_ok=True)
@@ -122,6 +123,12 @@ The API returns a *likelihood*, so predicted values must match observed rates.
 |---|---|---|---|
 {dec_rows}
 
+## Accuracy, precision, recall and F1
+
+{_classification_section(result)}
+
+![Alert confusion matrix](figures/confusion_matrix.png)
+
 ## Choosing the alert threshold
 
 Alert = eligible **and** likelihood of treatment < threshold.
@@ -160,3 +167,38 @@ Permutation importance on the holdout (drop in ROC-AUC when the feature is shuff
 """
     Path(path).parent.mkdir(parents=True, exist_ok=True)
     Path(path).write_text(text, encoding="utf-8")
+
+
+def _classification_section(result: TrainingResult) -> str:
+    c = result.classification
+    base, t5, tf, al = c["baseline"], c["treated_at_0_5"], c["treated_at_f1_threshold"], c["alert"]
+
+    def row(name, m):
+        return (
+            f"| {name} | {m['accuracy']:.1%} | {m['balanced_accuracy']:.1%} | {m['precision']:.1%} | "
+            f"{m['recall']:.1%} | {m['f1']:.2f} | {m['tp']} / {m['fp']} / {m['fn']} / {m['tn']} |"
+        )
+
+    return f"""**Accuracy is misleading here.** {1 - base["accuracy"]:.0%} of eligible holdout patients were treated, so
+always predicting "{base["predicts"]}" is already **{base["accuracy"]:.1%} accurate** while finding no treated patient
+at all (recall 0%, F1 0). A useful model can score *below* that baseline on accuracy. That is why ranking
+(ROC-AUC, PR-AUC) and calibration are the primary metrics, and precision/recall are reported at the cut-offs
+that are actually used.
+
+Positive class = **treated** (the model's own view):
+
+| Cut-off | Accuracy | Balanced accuracy | Precision | Recall | F1 | TP / FP / FN / TN |
+|---|---|---|---|---|---|---|
+| Baseline: always "{base["predicts"]}" | {base["accuracy"]:.1%} | 50.0% | — | 0.0% | 0.00 | — |
+{row("Default 0.50", t5)}
+{row(f"F1-optimal {tf['threshold']:.2f} (chosen on training out-of-fold)", tf)}
+
+Positive class = **not treated** — the **alert's** view (alert when likelihood < {al["threshold"]:.2f}):
+
+| Cut-off | Accuracy | Balanced accuracy | Precision | Recall | F1 | TP / FP / FN / TN |
+|---|---|---|---|---|---|---|
+{row(f"Alert threshold {al['threshold']:.2f}", al)}
+
+For the alert: **precision {al["precision"]:.1%}** = share of alerts that point at a truly untreated patient;
+**recall {al["recall"]:.1%}** = share of untreated eligible patients the alerts reach. The F1-optimal cut-off for
+"treated" is selected on the training period only, so its holdout F1 is not optimistic."""

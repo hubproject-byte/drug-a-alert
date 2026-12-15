@@ -23,10 +23,16 @@ import pandas as pd
 from sklearn.calibration import calibration_curve
 from sklearn.inspection import permutation_importance
 from sklearn.metrics import (
+    accuracy_score,
     average_precision_score,
+    balanced_accuracy_score,
     brier_score_loss,
+    confusion_matrix,
+    f1_score,
     log_loss,
     precision_recall_curve,
+    precision_score,
+    recall_score,
     roc_auc_score,
     roc_curve,
 )
@@ -55,6 +61,58 @@ def classification_metrics(y: np.ndarray, p: np.ndarray) -> dict:
         "log_loss": float(log_loss(y, np.clip(p, 1e-6, 1 - 1e-6))),
         "mean_predicted": float(p.mean()),
     }
+
+
+def classification_summary(y: np.ndarray, p: np.ndarray, threshold: float, positive: str = "treated") -> dict:
+    """Accuracy, balanced accuracy, precision, recall, F1 and confusion matrix at one cut-off.
+
+    positive="treated":   predict treated when p >= threshold (the model's own view).
+    positive="untreated": predict untreated when p < threshold — the ALERT's view
+                          (an alert is a prediction that the patient will not be treated).
+    """
+    y = np.asarray(y).astype(int)
+    p = np.asarray(p)
+    if positive == "untreated":
+        y_true, y_pred = 1 - y, (p < threshold).astype(int)
+    elif positive == "treated":
+        y_true, y_pred = y, (p >= threshold).astype(int)
+    else:
+        raise ValueError("positive must be 'treated' or 'untreated'")
+    tn, fp, fn, tp = confusion_matrix(y_true, y_pred, labels=[0, 1]).ravel()
+    return {
+        "positive": positive,
+        "threshold": float(threshold),
+        "n": int(len(y_true)),
+        "accuracy": float(accuracy_score(y_true, y_pred)),
+        "balanced_accuracy": float(balanced_accuracy_score(y_true, y_pred)),
+        "precision": float(precision_score(y_true, y_pred, zero_division=0)),
+        "recall": float(recall_score(y_true, y_pred, zero_division=0)),
+        "f1": float(f1_score(y_true, y_pred, zero_division=0)),
+        "tn": int(tn),
+        "fp": int(fp),
+        "fn": int(fn),
+        "tp": int(tp),
+    }
+
+
+def majority_baseline(y: np.ndarray) -> dict:
+    """What you get by always predicting the most common class — the bar accuracy must beat."""
+    y = np.asarray(y).astype(int)
+    majority = int(y.mean() >= 0.5)
+    return {
+        "predicts": "treated" if majority else "not treated",
+        "accuracy": float((y == majority).mean()),
+        "recall_treated": float(majority),
+        "f1_treated": 0.0 if not majority else float(f1_score(y, np.ones_like(y))),
+    }
+
+
+def best_f1_threshold(y: np.ndarray, p: np.ndarray, grid=None) -> float:
+    """Cut-off that maximises F1 for 'treated'. Call it on TRAINING (out-of-fold)
+    predictions, never on the test set, or the reported F1 is optimistic."""
+    grid = np.round(np.arange(0.05, 0.61, 0.01), 2) if grid is None else grid
+    scores = [f1_score(y, (np.asarray(p) >= t).astype(int), zero_division=0) for t in grid]
+    return float(grid[int(np.argmax(scores))])
 
 
 def alert_threshold_table(y: np.ndarray, p: np.ndarray, thresholds=DEFAULT_THRESHOLDS) -> pd.DataFrame:
@@ -208,6 +266,38 @@ def save_figures(result, importance: pd.DataFrame, out_dir: Path, labels: dict) 
     ax.legend(frameon=False, fontsize=9, labelcolor=TEXT, loc="center right")
     fig.tight_layout()
     paths.append(out_dir / "alert_tradeoff.png")
+    fig.savefig(paths[-1], dpi=150)
+    plt.close(fig)
+
+    # 5. Confusion matrix for the alert (positive = untreated, alert when likelihood < threshold)
+    cm = result.classification["alert"]
+    fig, ax = plt.subplots(figsize=(6.4, 5.2))
+    cells = [  # (row, col, count, label, fill)
+        (0, 0, cm["tp"], "Alert, not treated\n(correct alert)", "#f8e7e8"),
+        (0, 1, cm["fp"], "Alert, but treated\n(unnecessary alert)", "#eef2f5"),
+        (1, 0, cm["fn"], "No alert, not treated\n(missed)", "#eef2f5"),
+        (1, 1, cm["tn"], "No alert, treated\n(correctly quiet)", "#e3f2ec"),
+    ]
+    for r, c, n, label, fill in cells:
+        ax.add_patch(plt.Rectangle((c, 1 - r), 1, 1, facecolor=fill, edgecolor="white", linewidth=4))
+        ax.text(c + 0.5, 1 - r + 0.6, f"{n}", ha="center", va="center", fontsize=26, color=TEXT, weight="bold")
+        ax.text(c + 0.5, 1 - r + 0.28, label, ha="center", va="center", fontsize=9.5, color=TEXT_2)
+    ax.set_xlim(0, 2)
+    ax.set_ylim(0, 2)
+    ax.set_xticks([0.5, 1.5], ["Actually not treated", "Actually treated"])
+    ax.set_yticks([1.5, 0.5], ["Alert", "No alert"])
+    ax.tick_params(colors=TEXT_2, labelsize=10, length=0)
+    for side in ax.spines.values():
+        side.set_visible(False)
+    ax.set_title(
+        f"Alert confusion matrix — holdout, threshold {result.model.threshold}",
+        loc="left",
+        fontsize=12,
+        color=TEXT,
+        pad=10,
+    )
+    fig.tight_layout()
+    paths.append(out_dir / "confusion_matrix.png")
     fig.savefig(paths[-1], dpi=150)
     plt.close(fig)
 
