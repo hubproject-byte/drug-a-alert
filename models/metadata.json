@@ -1,10 +1,10 @@
 {
-  "model_version": "202612131619-logistic_regression-63f94630",
+  "model_version": "202612150953-logistic_regression-63f94630",
   "model_type": "Logistic Regression",
-  "trained_at": "2026-12-13T16:19:14+00:00",
-  "git_commit": "2a8fa95",
+  "trained_at": "2026-12-15T09:53:55+00:00",
+  "git_commit": "5b1d761",
   "training_data_sha256": "63f94630f79fb441c92d7a5bc7b04609884e455d01c483bc8cfa8c31060825f7",
-  "sklearn_version": "1.9.1",
+  "sklearn_version": "1.10.0",
   "alert_threshold": 0.15,
   "cv_folds": 5,
   "champion_margin": 0.01,
@@ -41,9 +41,9 @@
       "treated_rate": 0.20309477756286268,
       "roc_auc": 0.6812297734627832,
       "pr_auc": 0.3221115044463668,
-      "brier": 0.1545194763100383,
-      "log_loss": 0.4781247397522094,
-      "mean_predicted": 0.2090325897434997
+      "brier": 0.15451947630982807,
+      "log_loss": 0.478124739751635,
+      "mean_predicted": 0.20903258973993152
     },
     "gradient_boosting": {
       "n": 517,
@@ -78,5 +78,55 @@
       "NUM_VISITS_PRIOR_YEAR"
     ]
   },
-  "target_positive_rate": 0.20214735283228433
+  "target_positive_rate": 0.20214735283228433,
+  "classification_holdout": {
+    "baseline": {
+      "predicts": "not treated",
+      "accuracy": 0.7969052224371374,
+      "recall_treated": 0.0,
+      "f1_treated": 0.0
+    },
+    "treated_at_0_5": {
+      "positive": "treated",
+      "threshold": 0.5,
+      "n": 517,
+      "accuracy": 0.7794970986460348,
+      "balanced_accuracy": 0.5103675450762829,
+      "precision": 0.2857142857142857,
+      "recall": 0.05714285714285714,
+      "f1": 0.09523809523809523,
+      "tn": 397,
+      "fp": 15,
+      "fn": 99,
+      "tp": 6
+    },
+    "treated_at_f1_threshold": {
+      "positive": "treated",
+      "threshold": 0.21,
+      "n": 517,
+      "accuracy": 0.6247582205029013,
+      "balanced_accuracy": 0.6190822931114194,
+      "precision": 0.29493087557603687,
+      "recall": 0.6095238095238096,
+      "f1": 0.39751552795031053,
+      "tn": 259,
+      "fp": 153,
+      "fn": 41,
+      "tp": 64
+    },
+    "alert": {
+      "positive": "untreated",
+      "threshold": 0.15,
+      "n": 517,
+      "accuracy": 0.5415860735009671,
+      "balanced_accuracy": 0.6307674526121128,
+      "precision": 0.8959276018099548,
+      "recall": 0.48058252427184467,
+      "f1": 0.6255924170616114,
+      "tn": 82,
+      "fp": 23,
+      "fn": 214,
+      "tp": 198
+    }
+  }
 }

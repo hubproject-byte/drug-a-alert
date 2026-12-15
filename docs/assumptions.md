@@ -223,6 +223,8 @@ Full details: `reports/model_report.md` (auto-generated, latest numbers) and
 | 5 | Condition **flags** as inputs, not the counts | Counts are sums of the flags (redundant); flags explain better; no accuracy loss |
 | 6 | Alert threshold **0.15**, set in params.yaml | Balances alert volume vs precision; a business decision, changeable without code |
 | 7 | Explanations = **what-if vs a typical patient** | Shows clinicians the top reasons in plain words; works for any model type |
+| 9 | Accuracy, precision, recall, F1 and confusion matrix **reported but not used for selection**; F1 cut-off chosen on training out-of-fold predictions | With 80% untreated, "always not treated" is 79.7% accurate and useless; choosing a cut-off on the test set would inflate F1 |
+| 10 | **Optuna** run as a second tuner | Matches HyperOpt within 0.002 ROC-AUC — tuning is not the bottleneck |
 | 8 | **Benchmarked 6 model families with HyperOpt** (XGBoost, LightGBM, RF, MLP, GB, LR) | Best challenger (XGBoost) only +0.005 ROC-AUC over 25 splits — below the 0.01 margin and within noise; LR kept |
 
 **Results (holdout):** Logistic Regression ROC-AUC 0.681 (Gradient Boosting 0.675) → Logistic Regression
@@ -257,6 +259,12 @@ advantage shrank to half a point — no bigger than random variation. The neural
 data for it). So the limit is what the data can tell us, not the algorithm: to do better we need richer
 information (e.g. symptom severity, the doctor's past prescribing), not a more complex model.
 Details: `reports/model_benchmark.md`.
+
+**What about accuracy?** Because 8 in 10 eligible patients weren't treated, a "model" that always answers
+"not treated" is right 80% of the time while finding nobody — so accuracy flatters useless models. What
+matters for the alert is: when it fires, is it right (precision **90%**), and how many untreated patients does
+it reach (recall **48%**)? We report accuracy anyway, next to that do-nothing baseline, so the comparison is
+honest. Details: the "Accuracy, precision, recall and F1" section of `reports/model_report.md`.
 
 **What drives it.** Where the patient was diagnosed matters most: patients diagnosed in hospitals, ERs and
 labs are much less likely to get Drug A than those seen in a doctor's office or by telehealth. Age (older →

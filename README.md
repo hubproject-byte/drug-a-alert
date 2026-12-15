@@ -15,8 +15,9 @@ treated**, so the clinician can consider it at the point of diagnosis — plus a
 | Data | 115k medical events → **4,020** diagnosed patients → **2,701** eligible → **1,173** flagged |
 | The gap | **80%** of eligible patients (2,155) were not treated |
 | Model | Logistic Regression — holdout ROC-AUC **0.68**, well calibrated (20.9% predicted vs 20.3% actual) |
-| Benchmark | 6 model families tuned with HyperOpt (XGBoost, LightGBM, RF, MLP, …): best only **+0.005** AUC over 25 splits → simplest, most explainable model kept |
-| Alert precision | At the 15% threshold, **90%** of alerts point at truly untreated patients (vs 80% if everyone were alerted) |
+| Benchmark | 6 model families tuned with HyperOpt (XGBoost, LightGBM, RF, MLP, …): best only **+0.005** AUC over 25 splits → simplest, most explainable model kept; **Optuna** matches HyperOpt within 0.002 |
+| Alert precision / recall / F1 | At the 15% threshold: precision **89.6%** (vs 80% if everyone were alerted), recall **48.1%**, F1 **0.63** |
+| Accuracy | Reported with its baseline: "always not treated" is 79.7% accurate and finds no one — so ranking (ROC-AUC) and precision/recall are the primary metrics |
 | Strongest driver | Place of diagnosis — ER/hospital/lab patients are treated far less often than office or telehealth |
 | Quality | 57 backend + 11 UI tests; CI with lint, coverage, **model quality gate** and containerised smoke test |
 
@@ -28,7 +29,7 @@ treated**, so the clinician can consider it at the point of diagnosis — plus a
 | 2 · model_table (one row per patient, ≥ 2 extra features) | [`deliverables/model_table.csv`](deliverables/model_table.csv) · `features/build_model_table.py` · [assumptions](docs/assumptions.md#step-2--building-model_table) |
 | 3a · Classification model | `src/drug_a_alert/models/` |
 | 3b · Why this model | [`docs/adr/0002-model-selection.md`](docs/adr/0002-model-selection.md) · [`reports/model_benchmark.md`](reports/model_benchmark.md) |
-| 3c · Performance | [`reports/model_report.md`](reports/model_report.md) (metrics, calibration, threshold trade-off, importance) |
+| 3c · Performance | [`reports/model_report.md`](reports/model_report.md) (ROC/PR-AUC, accuracy vs baseline, precision/recall/F1, confusion matrix, calibration, threshold trade-off, importance) · [`reports/optuna_tuning.md`](reports/optuna_tuning.md) |
 | 4a · Architecture (data, inference, errors, monitoring) | [`docs/architecture.md`](docs/architecture.md) |
 | 4b · Clean, documented Python | `src/drug_a_alert/` · `tests/` |
 | 4c · REST API (FastAPI) | `src/drug_a_alert/api/` · [`docs/api.md`](docs/api.md) · live docs at `/docs` |
@@ -40,7 +41,6 @@ treated**, so the clinician can consider it at the point of diagnosis — plus a
 | 7 · Team structure, standards, review, quality gates, CI/CD, monitoring, onboarding, mentoring | [`docs/team-and-engineering.md`](docs/team-and-engineering.md) · [`CONTRIBUTING.md`](CONTRIBUTING.md) |
 | Optional · CI/CD | [`.github/workflows/ci.yml`](.github/workflows/ci.yml) · [`docs/ci-cd.md`](docs/ci-cd.md) |
 | Architecture diagram | [`docs/images/architecture-overview.png`](docs/images/architecture-overview.png) |
-| Presentation | [`deliverables/Drug-A-treatment-gap-alerts.pdf`](deliverables/Drug-A-treatment-gap-alerts.pdf) 
 
 ## Quick start with Docker (recommended)
 

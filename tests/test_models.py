@@ -170,3 +170,42 @@ def test_logistic_regression_works_on_old_and_new_sklearn():
     assert (params["alpha"] == 2.0) if LR_USES_ALPHA else (params["C"] == 0.5)
     key = "model__alpha" if LR_USES_ALPHA else "model__C"
     assert _readable_params({key: 2.0 if LR_USES_ALPHA else 0.5}) == {"C": 0.5}
+
+
+# --------------------------- classification metrics -------------------------- #
+def test_classification_summary_arithmetic_both_views():
+    from drug_a_alert.models.evaluate import classification_summary
+
+    y = np.array([1, 1, 0, 0, 0])
+    p = np.array([0.9, 0.1, 0.6, 0.05, 0.2])
+    t = classification_summary(y, p, 0.5, "treated")  # predicted treated: 0.9, 0.6
+    assert (t["tp"], t["fp"], t["fn"], t["tn"]) == (1, 1, 1, 2)
+    assert t["precision"] == pytest.approx(0.5) and t["recall"] == pytest.approx(0.5)
+    assert t["accuracy"] == pytest.approx(3 / 5)
+    a = classification_summary(y, p, 0.15, "untreated")  # alert when p < 0.15: 0.1 (treated), 0.05 (untreated)
+    assert (a["tp"], a["fp"]) == (1, 1) and a["precision"] == pytest.approx(0.5)
+    assert a["recall"] == pytest.approx(1 / 3)
+
+
+def test_majority_baseline_is_the_accuracy_bar():
+    from drug_a_alert.models.evaluate import majority_baseline
+
+    b = majority_baseline(np.array([0, 0, 0, 0, 1]))
+    assert b["predicts"] == "not treated" and b["accuracy"] == pytest.approx(0.8) and b["f1_treated"] == 0.0
+
+
+def test_best_f1_threshold_finds_the_separating_cut():
+    from drug_a_alert.models.evaluate import best_f1_threshold
+
+    y = np.array([0, 0, 0, 1, 1])
+    p = np.array([0.10, 0.12, 0.14, 0.30, 0.40])
+    assert 0.14 < best_f1_threshold(y, p) <= 0.30
+
+
+def test_training_reports_classification_metrics(result):
+    c = result.classification
+    assert {"baseline", "treated_at_0_5", "treated_at_f1_threshold", "alert"} <= set(c)
+    assert c["alert"]["positive"] == "untreated" and c["alert"]["threshold"] == result.model.threshold
+    m = c["treated_at_f1_threshold"]
+    assert m["tp"] + m["fp"] + m["fn"] + m["tn"] == result.split["n_holdout"]
+    assert "classification_holdout" in result.model.metadata

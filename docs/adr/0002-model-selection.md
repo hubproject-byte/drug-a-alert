@@ -63,6 +63,10 @@ splits (5×5 repeated CV) because picking the best of 6 on one 517-patient holdo
 | Gradient Boosting (sklearn) | 0.678 | — | — | — |
 | Neural Network (MLP) | 0.647 | — | — | — |
 
+A second tuner, **Optuna** (`experiments/optuna_tuning.py` → `reports/optuna_tuning.md`), run with the
+same protocol, matched HyperOpt within 0.002 holdout ROC-AUC for Logistic Regression, XGBoost and LightGBM —
+the search strategy is not the bottleneck.
+
 XGBoost's single-holdout lead (+0.018, bootstrap 95% CI −0.011 to +0.046) shrinks to **+0.005** on repeated
 splits — below the 0.01 champion margin and well within split-to-split noise (±0.02). HyperOpt tuning of
 Logistic Regression converged to C ≈ 1.04, the same as the grid search. The neural network is weakest:
@@ -81,7 +85,14 @@ grouped as "infrequent", which also handles categories never seen in training.
 ### 6. Metrics
 - **ROC-AUC** (primary, ranking quality), **PR-AUC** (more honest with ~20% positives; baseline 0.20),
 - **Brier score + calibration curve** (likelihoods must be trustworthy),
-- **Alert threshold table** (business translation: alert volume, alert precision, untreated patients reached).
+- **Alert threshold table** (business translation: alert volume, alert precision, untreated patients reached),
+- **Accuracy, balanced accuracy, precision, recall, F1 and confusion matrix** — reported, but not used to
+  choose the model. With 80% untreated, always predicting "not treated" is **79.7% accurate** and finds no
+  one; the model at the default 0.5 cut-off is 77.9% accurate. Reported views (holdout):
+  - *treated* at the F1-optimal cut-off **0.21, chosen on training out-of-fold predictions** (choosing it on the
+    holdout would inflate F1): accuracy 62.5%, precision 29.5%, recall 61.0%, **F1 0.40**;
+  - *the alert* (positive = not treated, alert below 0.15): **precision 89.6%, recall 48.1%, F1 0.63**;
+    198 correct alerts, 23 unnecessary, 214 untreated missed, 82 correctly quiet.
 
 ### 7. Alert threshold = 0.15 (configurable)
 At 0.15 on the holdout: 43% of eligible patients alerted; **90% of alerts are truly untreated patients**

@@ -1,0 +1,47 @@
+[
+  {
+    "model": "Logistic Regression",
+    "optuna_cv_roc_auc": 0.7071935225161317,
+    "optuna_holdout_roc_auc": 0.6809061488673139,
+    "hyperopt_cv_roc_auc": 0.7070494311981308,
+    "hyperopt_holdout_roc_auc": 0.6814840499306518,
+    "best_params": {
+      "C": 1.36276
+    },
+    "seconds": 3.8
+  },
+  {
+    "model": "XGBoost",
+    "optuna_cv_roc_auc": 0.7181283722658925,
+    "optuna_holdout_roc_auc": 0.696925566343042,
+    "hyperopt_cv_roc_auc": 0.7180694600610111,
+    "hyperopt_holdout_roc_auc": 0.6990522422561257,
+    "best_params": {
+      "learning_rate": 0.03729,
+      "max_depth": 3,
+      "n_estimators": 225,
+      "subsample": 0.70907,
+      "colsample_bytree": 0.70138,
+      "min_child_weight": 2.13229,
+      "reg_lambda": 0.12574
+    },
+    "seconds": 10.3
+  },
+  {
+    "model": "LightGBM",
+    "optuna_cv_roc_auc": 0.7175222575814597,
+    "optuna_holdout_roc_auc": 0.6955386037910309,
+    "hyperopt_cv_roc_auc": 0.7120219358361712,
+    "hyperopt_holdout_roc_auc": 0.6935043920480813,
+    "best_params": {
+      "learning_rate": 0.0221,
+      "num_leaves": 8,
+      "n_estimators": 325,
+      "min_child_samples": 20,
+      "subsample": 0.80972,
+      "colsample_bytree": 0.53566,
+      "reg_lambda": 0.24077
+    },
+    "seconds": 19.4
+  }
+]
