@@ -1,5 +1,5 @@
 {
-  "model_version": "20261215100742-logistic_regression-63f94630",
+  "model_version": "20261215102907-logistic_regression-63f94630",
   "champion": "logistic_regression",
   "split": {
     "population": "eligible",

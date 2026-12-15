@@ -1,15 +1,23 @@
 import { useCallback, useEffect, useState } from "react";
 import { ModelPage } from "./components/ModelPage";
+import { OutcomesView } from "./components/OutcomesView";
 import { PatientPanel } from "./components/PatientPanel";
 import { ReviewerBadge } from "./components/ReviewerBadge";
 import { ScorePatient } from "./components/ScorePatient";
+import { ThresholdSimulator } from "./components/ThresholdSimulator";
 import { Worklist } from "./components/Worklist";
 import { api, ApiError } from "./lib/api";
 import { loadReviewer, saveReviewer } from "./lib/reviewer";
 import type { Options, Stats } from "./lib/types";
 
-type Tab = "worklist" | "score" | "model";
-const TABS: [Tab, string][] = [["worklist", "Worklist"], ["score", "Score a patient"], ["model", "About the model"]];
+type Tab = "worklist" | "outcomes" | "threshold" | "score" | "model";
+const TABS: [Tab, string][] = [
+  ["worklist", "Worklist"],
+  ["outcomes", "Outcomes"],
+  ["threshold", "Alert threshold"],
+  ["score", "Score a patient"],
+  ["model", "About the model"],
+];
 
 export default function App() {
   const [tab, setTab] = useState<Tab>("worklist");
@@ -107,6 +115,8 @@ export default function App() {
             <PatientPanel patientId={selected} reviewer={reviewer} onChanged={() => { setRefreshKey((k) => k + 1); loadStats(); }} />
           </div>
         )}
+        {tab === "outcomes" && <OutcomesView refreshKey={refreshKey} />}
+        {tab === "threshold" && <ThresholdSimulator />}
         {tab === "score" && <ScorePatient options={options} />}
         {tab === "model" && <ModelPage />}
       </main>

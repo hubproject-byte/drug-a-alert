@@ -3,6 +3,7 @@ import { api, ApiError } from "../lib/api";
 import { humanize } from "../lib/format";
 import type { Options, PatientFeatures, Prediction } from "../lib/types";
 import { AlertChecklist } from "./AlertChecklist";
+import { ClinicalNotices } from "./ClinicalNotices";
 import { Drivers } from "./Drivers";
 import { LikelihoodScale } from "./LikelihoodScale";
 
@@ -107,6 +108,7 @@ export function ScorePatient({ options }: { options: Options | null }) {
           <>
             <LikelihoodScale likelihood={result.likelihood_of_treatment} threshold={result.threshold}
               eligible={result.is_eligible} alert={result.alert} />
+            <ClinicalNotices window={result.treatment_window} risk={result.interaction_risk} />
             <AlertChecklist prediction={result} />
             <Drivers lowers={result.lowers_likelihood} raises={result.raises_likelihood} />
           </>

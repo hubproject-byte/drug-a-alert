@@ -149,6 +149,20 @@ class Eligibility(BaseModel):
     is_eligible: bool
 
 
+class TreatmentWindow(BaseModel):
+    days_since_symptoms: int | None
+    days_left: int | None
+    status: str = Field(description="open | last_day | closed | unknown")
+    label: str
+
+
+class InteractionRisk(BaseModel):
+    level: int = Field(ge=0, le=3)
+    label: str = Field(description="none | low | medium | high")
+    warning: bool = Field(description="True for a high level: check interactions before prescribing")
+    message: str | None
+
+
 class Prediction(BaseModel):
     likelihood_of_treatment: float = Field(ge=0, le=1)
     is_eligible: bool
@@ -156,6 +170,8 @@ class Prediction(BaseModel):
     threshold: float
     model_version: str
     eligibility: Eligibility
+    treatment_window: TreatmentWindow
+    interaction_risk: InteractionRisk
     lowers_likelihood: list[Driver] = []
     raises_likelihood: list[Driver] = []
 
@@ -189,6 +205,10 @@ class PatientSummary(BaseModel):
     alert: bool
     top_reason: str | None = Field(None, description="Strongest factor lowering likelihood")
     status: str = Field("open", description="Latest action, or 'open' if none")
+    window_status: str = Field(description="open | last_day | closed | unknown")
+    window_days_left: int | None
+    window_label: str
+    interaction_level: int = Field(ge=0, le=3)
 
 
 class PatientList(BaseModel):
@@ -256,6 +276,65 @@ class ModelHistory(BaseModel):
     metrics: list[MetricInfo]
     versions: list[ModelRun] = Field(description="Newest first")
     note: str | None = None
+
+
+class ThresholdPoint(BaseModel):
+    threshold: float
+    alerts_now: int = Field(description="Eligible patients in the current worklist who would be alerted")
+    alert_rate_now: float
+    precision: float | None = Field(description="Holdout: share of alerts truly untreated")
+    recall: float = Field(description="Holdout: share of untreated eligible patients reached")
+
+
+class ThresholdSimulation(BaseModel):
+    current_threshold: float
+    eligible_patients: int
+    holdout_patients: int | None
+    model_version: str
+    points: list[ThresholdPoint]
+
+
+class GroupOutcome(BaseModel):
+    group: str
+    actioned: int
+    prescribed: int
+    not_appropriate: int
+    prescribed_rate: float
+
+
+class ReasonCount(BaseModel):
+    reason: str
+    count: int
+
+
+class DayCount(BaseModel):
+    date: str
+    actioned: int
+
+
+class RecentAction(BaseModel):
+    id: int
+    patient_id: int
+    action: ActionType
+    reason: str | None
+    user: str
+    created_at: str
+    likelihood: float | None
+
+
+class Outcomes(BaseModel):
+    flagged: int = Field(description="Patients with an active alert")
+    actioned: int = Field(description="Flagged patients with at least one recorded action")
+    actioned_rate: float
+    prescribed: int
+    acceptance_rate: float | None = Field(description="Prescribed ÷ actioned (alert acceptance)")
+    by_outcome: dict[str, int]
+    by_place: list[GroupOutcome]
+    by_specialty: list[GroupOutcome]
+    top_reasons: dict[str, list[ReasonCount]]
+    by_day: list[DayCount]
+    recent: list[RecentAction]
+    demo_actions: int = Field(description="Actions recorded by the demo seed script (user 'demo-seed')")
 
 
 class Health(BaseModel):

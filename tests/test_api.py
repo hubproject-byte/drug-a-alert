@@ -286,3 +286,70 @@ def test_model_history_marks_previous_serving_and_newer(model, tmp_path):
     ]
     assert body["note"] is None
     assert body["quality_gate"]["min_roc_auc"] == gate.min_roc_auc
+
+
+# --------------------------- treatment window & safety --------------------- #
+def test_prediction_includes_window_and_interaction_risk(client):
+    body = client.post("/api/v1/predict", json={**VALID, "days_symptom_to_dx": 4, "contraindication_level": 3}).json()
+    assert body["treatment_window"]["days_left"] == 1 and body["treatment_window"]["status"] == "open"
+    assert body["interaction_risk"]["warning"] is True
+
+
+def test_worklist_sorts_by_window_and_hides_high_interaction(client):
+    items = client.get("/api/v1/patients", params={"sort": "window", "limit": 200}).json()["items"]
+    order = {"last_day": 0, "open": 1, "unknown": 2, "closed": 3}
+    ranks = [
+        (order[i["window_status"]], i["window_days_left"] if i["window_days_left"] is not None else 99) for i in items
+    ]
+    assert ranks == sorted(ranks)
+    hidden = client.get("/api/v1/patients", params={"hide_high_interaction": True, "limit": 200}).json()
+    assert all(i["interaction_level"] < 3 for i in hidden["items"])
+    everyone = client.get("/api/v1/patients", params={"limit": 200}).json()
+    assert hidden["total"] < everyone["total"]
+
+
+# --------------------------- threshold simulation -------------------------- #
+def test_threshold_simulation(client, model):
+    body = client.get("/api/v1/model/threshold-simulation").json()
+    pts = body["points"]
+    assert body["current_threshold"] == model.threshold and len(pts) == 36
+    assert [p["threshold"] for p in pts][:2] == [0.05, 0.06]
+    alerts = [p["alerts_now"] for p in pts]
+    assert alerts == sorted(alerts)  # higher threshold -> at least as many alerts
+    assert all(0 <= p["recall"] <= 1 for p in pts)
+    at_current = next(p for p in pts if abs(p["threshold"] - model.threshold) < 1e-9)
+    flagged = client.get("/api/v1/stats").json()["flagged"]
+    assert at_current["alerts_now"] == flagged  # matches the live worklist
+
+
+def test_threshold_simulation_needs_curve(model):
+    from dataclasses import replace
+
+    old = replace(model, metadata={k: v for k, v in model.metadata.items() if k != "threshold_curve"})
+    feats = _features().drop(columns="TARGET")
+    app = create_app(
+        Settings(),
+        model=old,
+        repository=PatientRepository(feats, old),
+        actions=ActionStore(":memory:"),
+        load_on_startup=False,
+    )
+    with TestClient(app) as c:
+        r = c.get("/api/v1/model/threshold-simulation")
+    assert r.status_code == 404 and "Retrain" in r.json()["detail"]
+
+
+# --------------------------------- outcomes -------------------------------- #
+def test_outcomes_reflect_recorded_actions(client):
+    ids = [
+        i["patient_id"] for i in client.get("/api/v1/patients", params={"flagged": True, "limit": 3}).json()["items"]
+    ]
+    client.post(f"/api/v1/patients/{ids[0]}/actions", json={"action": "prescribed", "user": "Dr Rao"})
+    client.post(
+        f"/api/v1/patients/{ids[1]}/actions",
+        json={"action": "not_appropriate", "reason": "Pregnancy", "user": "Dr Rao"},
+    )
+    body = client.get("/api/v1/outcomes").json()
+    assert body["actioned"] == 2 and body["acceptance_rate"] == 0.5
+    assert body["top_reasons"]["not_appropriate"][0]["reason"] == "Pregnancy"
+    assert body["recent"][0]["patient_id"] == ids[1] and body["demo_actions"] == 0

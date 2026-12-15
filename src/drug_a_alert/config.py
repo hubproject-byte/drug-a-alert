@@ -90,6 +90,7 @@ class QualityGate:
 @dataclass(frozen=True)
 class AlertParams:
     threshold: float = 0.15
+    treatment_window_days: int = 5
 
 
 @dataclass(frozen=True)

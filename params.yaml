@@ -78,3 +78,5 @@ alert:
   # Alert when an ELIGIBLE patient's predicted likelihood of treatment is below this.
   # Chosen from the threshold trade-off table in reports/model_report.md.
   threshold: 0.15
+  # Drug A must start within this many days of symptom onset (shown as a countdown in the UI)
+  treatment_window_days: 5

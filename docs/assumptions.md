@@ -289,6 +289,9 @@ Full details: `docs/architecture.md`, `docs/api.md`, `docs/adr/0003-application-
 | 7 | Actual treatment outcome **not shown** in the UI | At diagnosis time it's unknown; showing it would mislead |
 | 10 | **Model history + comparison in the UI**: each training run appends to `models/history.jsonl`; *About the model* shows serving-model metrics with change vs previous version and all versions; quality gate thresholds in `params.yaml` | Anyone can see whether a retrained model is better or worse, and why (e.g. a threshold change); CI, history and UI share one definition of "good enough" |
 | 9 | Reviewer **signs in once** (name shown in the header, stamped on every action); API **requires** a name — no "demo.user" default | Usable and auditable: the history says who did what. Production: identity from hospital SSO, not typed |
+| 11 | **Treatment-window countdown** (symptom onset → diagnosis vs 5 days, from `params.yaml`) and **interaction warning** (contraindication level ≥ 3 = high) on every patient; worklist sort "most urgent window" and a filter to hide high interaction risk | The Instructions say Drug A must start within 5 days of symptoms and that contraindicated medications matter; showing both helps the clinician act on the right patients first. Information only: they don't change who is alerted, so the rule stays the one agreed |
+| 12 | **Alert threshold simulator** (precision/recall per threshold on the holdout, alert count on today's patients) | Choosing the threshold is a business decision; leads can see the trade-off themselves. It is read-only: the live value changes in `params.yaml` through a reviewed PR |
+| 13 | **Outcomes dashboard** from recorded actions (latest action per flagged patient) | Measures whether alerts lead to prescriptions and why not — the feedback loop for the model and the threshold. Demo actions are clearly labelled synthetic |
 | 8 | Every alert shows a **"Why this patient is flagged" checklist** (diagnosed, age ≥ 12, high risk + which condition, likelihood < 15%), built from an `eligibility` object returned by the API | Clinicians see the rule applied to *this* patient without working it out; the server owns the rule so the explanation can't drift from it |
 
 ### Step 4 in plain language
@@ -304,6 +307,15 @@ their likelihood like a lab result ("4% — Low", with the 15% alert line marked
 emergency room −5 points"), their key facts, and buttons to record what happened: prescribed, not appropriate,
 patient declined, dismissed. Recording an action updates the counts at the top and moves the patient out of
 the open list. A second tab lets anyone try a hypothetical patient; a third explains the model in plain words.
+
+**Three more helpers.** Each patient shows how much of Drug A's 5-day window was left when they were
+diagnosed ("Last day", "2 days left", "Window passed") and a warning if they take a medication that may
+interact with Drug A. The *Outcomes* tab answers "are the alerts working?": of the alerts someone acted on,
+how many led to a prescription, and the most common reasons they didn't (e.g. "severe renal impairment" —
+something the model can't see). The *Alert threshold* tab has a slider: move it from 15% to 25% and you see
+that about 640 more patients would be alerted, they'd reach 73% of untreated patients instead of 48%, but a
+slightly smaller share of alerts would be right (87% instead of 90%). It only shows the effect; changing the
+real threshold is a reviewed change to the settings file.
 
 **Why two pieces instead of one.** The screen and the engine change for different reasons and at different
 speeds. Keeping them separate (but in one code repository) means each can be updated or scaled on its own,

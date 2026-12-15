@@ -18,11 +18,13 @@ export function Worklist({ options, selectedId, onSelect, refreshKey }: Props) {
   const [status, setStatus] = useState<Status | "">("open");
   const [place, setPlace] = useState("");
   const [specialty, setSpecialty] = useState("");
+  const [sort, setSort] = useState<"likelihood" | "window">("likelihood");
+  const [hideHigh, setHideHigh] = useState(false);
   const [offset, setOffset] = useState(0);
   const [data, setData] = useState<PatientList | null>(null);
   const [error, setError] = useState<string | null>(null);
 
-  useEffect(() => setOffset(0), [scope, status, place, specialty]);
+  useEffect(() => setOffset(0), [scope, status, place, specialty, sort, hideHigh]);
 
   useEffect(() => {
     let cancelled = false;
@@ -32,7 +34,8 @@ export function Worklist({ options, selectedId, onSelect, refreshKey }: Props) {
       status,
       location_type: place,
       physician_type: specialty,
-      sort: "likelihood",
+      sort,
+      hide_high_interaction: hideHigh || undefined,
       limit: PAGE,
       offset,
     };
@@ -48,7 +51,7 @@ export function Worklist({ options, selectedId, onSelect, refreshKey }: Props) {
     return () => {
       cancelled = true;
     };
-  }, [scope, status, place, specialty, offset, refreshKey]);
+  }, [scope, status, place, specialty, sort, hideHigh, offset, refreshKey]);
 
   const from = data && data.total ? offset + 1 : 0;
   const to = data ? Math.min(offset + PAGE, data.total) : 0;
@@ -88,6 +91,17 @@ export function Worklist({ options, selectedId, onSelect, refreshKey }: Props) {
             {options?.physician_type.map((o) => <option key={o} value={o}>{humanize(o)}</option>)}
           </select>
         </label>
+        <label>
+          Sort by
+          <select value={sort} onChange={(e) => setSort(e.target.value as "likelihood" | "window")}>
+            <option value="likelihood">Lowest likelihood first</option>
+            <option value="window">Most urgent treatment window</option>
+          </select>
+        </label>
+        <label className="check filter-check">
+          <input type="checkbox" checked={hideHigh} onChange={(e) => setHideHigh(e.target.checked)} />
+          Hide high interaction risk
+        </label>
       </div>
 
       {error && <p className="error-text" role="alert">{error}</p>}
@@ -100,6 +114,7 @@ export function Worklist({ options, selectedId, onSelect, refreshKey }: Props) {
               <th scope="col" className="hide-sm">Diagnosed</th>
               <th scope="col" className="num">Age</th>
               <th scope="col">Place of diagnosis</th>
+              <th scope="col">Window</th>
               <th scope="col" className="num">Likelihood</th>
               <th scope="col">Status</th>
             </tr>
@@ -119,10 +134,14 @@ export function Worklist({ options, selectedId, onSelect, refreshKey }: Props) {
                   {p.top_reason && !p.top_reason.startsWith("Place of diagnosis") && (
                     <div className="row-sub">Main factor: {humanize(p.top_reason)}</div>
                   )}
+                  {p.interaction_level >= 3 && <div className="row-sub risk-text">High interaction risk</div>}
                 </td>
                 <td className="nowrap hide-sm">{formatDate(p.diagnosis_date)}</td>
                 <td className="num">{p.age}</td>
                 <td>{humanize(p.location_type)}</td>
+                <td className="nowrap">
+                  <span className={`win win-${p.window_status}`}>{shortWindow(p.window_status, p.window_days_left)}</span>
+                </td>
                 <td className="num">
                   <span className={p.alert ? "lik lik-low" : "lik"}>{pct(p.likelihood_of_treatment)}</span>
                 </td>
@@ -143,4 +162,11 @@ export function Worklist({ options, selectedId, onSelect, refreshKey }: Props) {
       </div>
     </section>
   );
+}
+
+function shortWindow(status: string, daysLeft: number | null): string {
+  if (status === "last_day") return "Last day";
+  if (status === "open") return `${daysLeft} day${daysLeft === 1 ? "" : "s"} left`;
+  if (status === "closed") return "Window passed";
+  return "Onset unknown";
 }
