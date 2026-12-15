@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { api, ApiError } from "../lib/api";
 import { formatDateTime, pct } from "../lib/format";
 import type { ModelInfo } from "../lib/types";
+import { ModelPerformance } from "./ModelPerformance";
 
 /** What the model is, how good it is, and how to read an alert — for business users. */
 export function ModelPage() {
@@ -17,6 +18,7 @@ export function ModelPage() {
 
   return (
     <div className="model-page">
+      <ModelPerformance />
       <section>
         <h2>How alerts work</h2>
         <p>

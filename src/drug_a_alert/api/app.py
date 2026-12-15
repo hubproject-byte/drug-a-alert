@@ -39,7 +39,10 @@ from drug_a_alert.api.schemas import (
     Eligibility,
     ErrorResponse,
     Health,
+    MetricInfo,
+    ModelHistory,
     ModelInfo,
+    ModelRun,
     PatientDetail,
     PatientFeatures,
     PatientList,
@@ -52,6 +55,7 @@ from drug_a_alert.api.settings import Settings, get_settings
 from drug_a_alert.config import load_params
 from drug_a_alert.features.build_model_table import add_business_rules
 from drug_a_alert.models.alert_model import FEATURE_LABELS, AlertModel
+from drug_a_alert.models.registry import COMPARED_METRICS, load_history, record_from_metadata
 
 logger = logging.getLogger("drug_a_alert.api")
 API_PREFIX = "/api/v1"
@@ -346,6 +350,54 @@ def model_info(model: AlertModel = Depends(require_model)) -> ModelInfo:
         holdout_pr_auc=hold.get("pr_auc", float("nan")),
         training_patients=md.get("split", {}).get("n_patients", 0),
         features=md.get("features", {}),
+    )
+
+
+@router.get(
+    "/model/history",
+    response_model=ModelHistory,
+    tags=["model"],
+    summary="All trained model versions with holdout metrics, newest first",
+)
+def model_history(
+    limit: int = Query(20, ge=1, le=200),
+    model: AlertModel = Depends(require_model),
+    state: AppState = Depends(get_state),
+) -> ModelHistory:
+    """Every training run's holdout metrics, for comparing the serving model with earlier
+    (and newer, not yet deployed) versions. Falls back to the serving model's own metadata
+    when no history has been recorded yet."""
+    gate = load_params().quality_gate
+    runs = load_history(state.settings.model_history_path)
+    note = None
+    if not any(r.get("model_version") == model.version for r in runs):
+        runs = [record_from_metadata(model.metadata, gate), *runs]
+        runs.sort(key=lambda r: r.get("trained_at") or "", reverse=True)
+        if len(runs) == 1:
+            note = "Only one model version so far. Each training run adds one; retrain to compare."
+    serving_at = model.metadata.get("trained_at") or ""
+    versions = []
+    for r in runs[:limit]:
+        if r.get("model_version") == model.version:
+            status = "serving"
+        elif (r.get("trained_at") or "") > serving_at:
+            status = "newer_not_serving"
+        else:
+            status = "previous"
+        versions.append(
+            ModelRun(
+                **{k: r.get(k) for k in ModelRun.model_fields if k not in ("status", "metrics", "passes_gate")},
+                metrics=r.get("metrics", {}),
+                passes_gate=bool(r.get("passes_gate")),
+                status=status,
+            )
+        )
+    return ModelHistory(
+        serving_version=model.version,
+        quality_gate={"min_roc_auc": gate.min_roc_auc, "min_alert_precision": gate.min_alert_precision},
+        metrics=[MetricInfo(key=k, label=lbl, higher_is_better=hib) for k, (lbl, hib) in COMPARED_METRICS.items()],
+        versions=versions,
+        note=note,
     )
 
 

@@ -59,20 +59,23 @@ jobs:
       - name: Run full pipeline on the case-study data
         run: python -m drug_a_alert.pipeline all
       - name: Model quality gate
-        # Fails the build if a change makes the model worse than agreed minimums.
+        # Fails the build if a change makes the model worse than the minimums in
+        # params.yaml (quality_gate) — the same values the model history and UI use.
         run: |
           python - <<'EOF'
           import json, sys
+          from drug_a_alert.config import load_params
+          gate = load_params().quality_gate
           m = json.load(open("reports/metrics.json"))
           champ = m["champion"]
           auc = m["holdout"][champ]["roc_auc"]
           precision = m["alert_at_threshold"]["alert_precision"]
           print(f"champion={champ} holdout ROC-AUC={auc:.3f} alert precision={precision:.1%}")
           failures = []
-          if auc < 0.65:
-              failures.append(f"ROC-AUC {auc:.3f} < 0.65")
-          if precision < 0.85:
-              failures.append(f"alert precision {precision:.1%} < 85%")
+          if auc < gate.min_roc_auc:
+              failures.append(f"ROC-AUC {auc:.3f} < {gate.min_roc_auc}")
+          if precision < gate.min_alert_precision:
+              failures.append(f"alert precision {precision:.1%} < {gate.min_alert_precision:.0%}")
           if failures:
               sys.exit("Model quality gate failed: " + "; ".join(failures))
           print("Model quality gate passed")

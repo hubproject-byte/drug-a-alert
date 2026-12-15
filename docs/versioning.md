@@ -176,6 +176,19 @@ the exact data that went with it.
 - **Every API response** includes `model_version`; **every recorded clinician action** stores the model version
   and the likelihood shown at that moment — so an audit can say *which* model raised *which* alert.
 
+### Model history: comparing versions
+
+Every training run appends one record to `models/history.jsonl` (append-only, never rewritten): version,
+trained-at, git commit, data hash, alert threshold, all holdout metrics (ROC-AUC, PR-AUC, Brier, alert
+precision/recall/F1, share alerted, accuracy and its baseline) and whether it **passes the quality gate**
+(`params.yaml` → `quality_gate`, the same values CI enforces). The API serves it at
+`GET /api/v1/model/history` and the UI's *About the model* tab shows the serving model's metrics with the change
+since the previous version ("+9.5 pts, better") and a table of every version, including newer models trained
+but not yet deployed. It is a lightweight stand-in for a registry's run tracking: each record maps onto MLflow
+run metadata and metrics.
+
+![Model performance in the UI](images/ui-model-performance.png)
+
 ### Lifecycle (at scale: a model registry such as MLflow)
 
 ```

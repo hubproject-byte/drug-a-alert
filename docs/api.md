@@ -17,6 +17,7 @@ All bodies are JSON with `lower_snake_case` fields. Every response includes an `
 | `GET` | `/api/v1/stats` | Worklist counts (eligible, flagged, open, actioned by status) |
 | `GET` | `/api/v1/options` | Allowed values for filters/forms (places, specialties, states, insurance) |
 | `GET` | `/api/v1/model` | Deployed model: version, type, threshold, holdout metrics |
+| `GET` | `/api/v1/model/history` | Every trained version (newest first) with holdout metrics, quality-gate result and status: `serving`, `previous`, `newer_not_serving` |
 | `GET` | `/api/v1/metrics` | Monitoring: per-route requests/errors/latency; prediction count, alert rate, avg likelihood |
 | `GET` | `/health` | Liveness/readiness: `ok` or `degraded`, model version, patients loaded |
 
@@ -113,6 +114,30 @@ likelihood at that moment (201 Created). The patient's status becomes the latest
 > the user from the authenticated identity (hospital SSO token via the API gateway) and ignores any name in the
 > body, so the audit trail cannot be spoofed.
 
+## `GET /api/v1/model/history`
+
+```json
+{
+  "serving_version": "20261215100055-logistic_regression-63f94630",
+  "quality_gate": {"min_roc_auc": 0.65, "min_alert_precision": 0.85},
+  "metrics": [{"key": "roc_auc", "label": "ROC-AUC", "higher_is_better": true}, "..."],
+  "versions": [
+    {"model_version": "20261215100055-…", "status": "serving", "alert_threshold": 0.15, "passes_gate": true,
+     "metrics": {"roc_auc": 0.681, "pr_auc": 0.322, "brier": 0.155, "alert_precision": 0.896,
+                 "alert_recall": 0.481, "alert_f1": 0.626, "alert_rate": 0.427, "accuracy": 0.625,
+                 "treated_f1": 0.398, "baseline_accuracy": 0.797, "f1_threshold": 0.21},
+     "trained_at": "2026-12-15T10:00:55+00:00", "git_commit": "8ddc6a4", "training_data_sha256": "63f94630…"},
+    {"model_version": "20261215100048-…", "status": "previous", "alert_threshold": 0.12, "...": "..."}
+  ],
+  "note": null
+}
+```
+
+Each `python -m drug_a_alert.pipeline train` appends one record to `models/history.jsonl` (append-only).
+`status` compares each run with the model the API loaded at start-up: a run trained after it is
+`newer_not_serving` until the API restarts. With no history yet, the serving model's own metadata is returned
+as the only version, with a `note`. Precision, recall and F1 are for the alert (positive = not treated).
+
 ## Status codes
 
 | Code | When |
@@ -131,6 +156,7 @@ likelihood at that moment (201 Created). The patient's status becomes the latest
 | `MODEL_PATH` | `models/alert_model.joblib` | Model artifact to serve |
 | `DATA_DIR` | `data/interim` | Cleaned patient tables (EMR stand-in) |
 | `ACTIONS_DB` | `data/app/actions.db` | Alert action store (SQLite) |
+| `MODEL_HISTORY_PATH` | `models/history.jsonl` | Model run history (one line per training run) |
 | `CORS_ORIGINS` | `http://localhost:5173,…` | Allowed browser origins |
 | `MAX_BATCH_SIZE` | `1000` | Batch prediction limit |
 | `LOG_LEVEL` | `INFO` | Log verbosity |

@@ -25,6 +25,7 @@ from drug_a_alert.data.sources import ExcelSource, RawTables
 from drug_a_alert.features.build_model_table import build_model_table
 from drug_a_alert.io import read_table, write_table
 from drug_a_alert.models.evaluate import feature_importance, save_figures
+from drug_a_alert.models.registry import append_history, record_from_metadata
 from drug_a_alert.models.report import write_metrics, write_report
 from drug_a_alert.models.train import MODEL_NAMES, to_xy, train
 
@@ -100,6 +101,10 @@ def stage_train() -> None:
         write_metrics(result, importance, config.REPORTS_DIR / "metrics.json")
         save_figures(result, importance, config.REPORTS_DIR / "figures", MODEL_NAMES)
         write_report(result, importance, config.REPORTS_DIR / "model_report.md")
+        record = record_from_metadata(result.model.metadata, p.quality_gate)
+        append_history(config.MODELS_DIR, record)
+        if not record["passes_gate"]:
+            logger.warning("model %s does NOT pass the quality gate", record["model_version"])
         logger.info("model %s saved; report at %s", result.model.version, config.REPORTS_DIR / "model_report.md")
 
 

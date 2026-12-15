@@ -68,6 +68,12 @@ train:
     learning_rate: [0.03, 0.1]
     max_iter: [200]
 
+# Minimum standard every model must meet on the holdout. Used by CI (fails the
+# build), by the model history (passes_gate) and shown in the UI.
+quality_gate:
+  min_roc_auc: 0.65
+  min_alert_precision: 0.85
+
 alert:
   # Alert when an ELIGIBLE patient's predicted likelihood of treatment is below this.
   # Chosen from the threshold trade-off table in reports/model_report.md.

@@ -19,7 +19,7 @@ flowchart LR
 | Job | Gate — the build fails if… |
 |---|---|
 | **backend** | lint error; code not formatted; any test fails; coverage < 75%; a `FutureWarning` (a library change that will break us) |
-| **pipeline** | the pipeline fails on the real data; **holdout ROC-AUC < 0.65** or **alert precision < 85%** (model quality gate) |
+| **pipeline** | the pipeline fails on the real data; **holdout ROC-AUC < 0.65** or **alert precision < 85%** (model quality gate, thresholds read from `params.yaml` → `quality_gate`) |
 | **frontend** | TypeScript error; any UI test fails; production build fails |
 | **containers** | an image fails to build; services don't become healthy within 3 min; any of the 11 smoke-test checks fails; UI or its `/api` proxy doesn't respond |
 

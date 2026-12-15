@@ -100,7 +100,9 @@ curl -X POST http://localhost:8000/api/v1/predict -H "Content-Type: application/
 3. **API** (FastAPI) — validates input, applies the rule, scores, explains (what-if against a typical patient),
    serves the worklist, records clinician actions with the model version, exposes `/health` and `/metrics`.
 4. **UI** (React + TypeScript) — worklist of flagged patients; each patient shows the likelihood like a lab
-   result, a checklist of *why* they are flagged, the main drivers, and buttons to record the outcome.
+   result, a checklist of *why* they are flagged, the main drivers, and buttons to record the outcome. The
+   *About the model* tab shows the serving model's test metrics compared with earlier versions
+   (`GET /api/v1/model/history`, fed by an append-only run history written on every training run).
 5. **Delivery** — two containers (API + pipeline image, nginx UI) via `docker-compose.yml`; GitHub Actions runs
    lint, tests, a full retrain with a model quality gate, and a containerised smoke test on every PR.
 

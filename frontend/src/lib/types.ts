@@ -140,3 +140,34 @@ export interface WorklistQuery {
   limit?: number;
   offset?: number;
 }
+
+export interface MetricInfo {
+  key: string;
+  label: string;
+  higher_is_better: boolean | null; // null = a volume, neither better nor worse
+}
+
+export type RunStatus = "serving" | "newer_not_serving" | "previous";
+
+export interface ModelRun {
+  model_version: string;
+  model_type: string;
+  trained_at: string | null;
+  git_commit: string | null;
+  training_data_sha256: string | null;
+  alert_threshold: number | null;
+  n_train: number | null;
+  n_holdout: number | null;
+  cv_roc_auc: number | null;
+  metrics: Record<string, number | null>;
+  passes_gate: boolean;
+  status: RunStatus;
+}
+
+export interface ModelHistory {
+  serving_version: string;
+  quality_gate: { min_roc_auc: number; min_alert_precision: number };
+  metrics: MetricInfo[];
+  versions: ModelRun[]; // newest first
+  note: string | null;
+}

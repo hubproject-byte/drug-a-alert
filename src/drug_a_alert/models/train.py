@@ -262,7 +262,7 @@ def _metadata(table, data, champion, cv_results, holdout, split, p: Params) -> d
     data_hash = hashlib.sha256(pd.util.hash_pandas_object(table, index=False).to_numpy().tobytes()).hexdigest()
     trained_at = datetime.now(timezone.utc)
     return {
-        "model_version": f"{trained_at:%Y%m%d%H%M}-{champion}-{data_hash[:8]}",
+        "model_version": f"{trained_at:%Y%m%d%H%M%S}-{champion}-{data_hash[:8]}",
         "model_type": MODEL_NAMES[champion],
         "trained_at": trained_at.isoformat(timespec="seconds"),
         "git_commit": _git_commit(),

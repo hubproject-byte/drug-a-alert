@@ -3,6 +3,7 @@
 import type {
   Action,
   ActionType,
+  ModelHistory,
   ModelInfo,
   Options,
   PatientDetail,
@@ -54,6 +55,7 @@ export const api = {
   stats: () => request<Stats>("/stats"),
   options: () => request<Options>("/options"),
   model: () => request<ModelInfo>("/model"),
+  modelHistory: () => request<ModelHistory>("/model/history"),
   patients: (q: WorklistQuery) => request<PatientList>(`/patients${query({ ...q })}`),
   patient: (id: number) => request<PatientDetail>(`/patients/${id}`),
   predict: (features: PatientFeatures) =>
