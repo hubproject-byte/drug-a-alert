@@ -117,7 +117,8 @@ label { display: flex; flex-direction: column; gap: 0.25rem; font-size: var(--fs
 .split { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: 1.25rem; align-items: start; }
 
 /* ---------- worklist ---------- */
-.filters { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0.6rem; margin-bottom: 0.75rem; }
+.filters { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.6rem; margin-bottom: 0.75rem; }
+.filter-check { align-self: end; padding-bottom: 0.45rem; }
 .filters select { width: 100%; }
 .table-wrap { background: var(--surface); border: 1px solid var(--rule); border-radius: var(--radius); overflow-x: auto; }
 table { border-collapse: collapse; width: 100%; }
@@ -238,6 +239,23 @@ fieldset { border: 0; margin: 0; padding: 0; }
 .model-page section { background: var(--surface); border: 1px solid var(--rule); border-radius: var(--radius); padding: 1.25rem 1.4rem; }
 .model-page h2 { margin-bottom: 0.75rem; }
 
+/* ---------- clinical context ---------- */
+.notices { display: flex; flex-direction: column; gap: 0.5rem; }
+.notice { border-left: 4px solid var(--rule-strong); background: var(--bg); padding: 0.5rem 0.8rem; border-radius: 0 var(--radius) var(--radius) 0; }
+.notice p { margin: 0; }
+.notice-title { font-size: var(--fs-sm); color: var(--ink); }
+.notice-text { font-size: var(--fs-xs); color: var(--muted); margin-top: 0.15rem !important; }
+.window-open { border-left-color: var(--raise); }
+.window-last_day { border-left-color: var(--low); background: var(--low-tint); }
+.window-closed { border-left-color: var(--muted); }
+.notice-warning { border-left-color: var(--low); background: var(--low-tint); }
+.notice-info { border-left-color: var(--focus); background: var(--tint); }
+.win { font-size: var(--fs-xs); font-weight: 600; }
+.win-open { color: var(--raise); }
+.win-last_day { color: var(--low); }
+.win-closed, .win-unknown { color: var(--muted); font-weight: 400; }
+.risk-text { color: var(--low); font-weight: 600; }
+
 /* ---------- model performance ---------- */
 .model-page .perf { grid-column: 1 / -1; }
 .perf-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 1.5rem; flex-wrap: wrap; margin-bottom: 0.75rem; }
@@ -265,9 +283,47 @@ fieldset { border: 0; margin: 0; padding: 0; }
 .gate-cell-pass { color: var(--raise); font-weight: 600; }
 .gate-cell-fail { color: var(--low); font-weight: 600; }
 
+/* ---------- outcomes ---------- */
+.panel-plain { background: var(--surface); border: 1px solid var(--rule); border-radius: var(--radius); padding: 1.1rem 1.25rem; }
+.panel-plain h3 { margin-bottom: 0.75rem; }
+.empty-state { max-width: 760px; }
+.empty-state h2 { margin-bottom: 0.5rem; }
+.outcomes { display: flex; flex-direction: column; gap: 1rem; }
+.tiles-4 { grid-template-columns: repeat(4, minmax(0, 1fr)); margin: 0; }
+.outcomes-grid { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); gap: 1rem; }
+.obars { display: flex; flex-direction: column; gap: 0.6rem; }
+.obar { display: grid; grid-template-columns: 13rem minmax(0, 1fr) 6.5rem; align-items: center; gap: 0.75rem; font-size: var(--fs-sm); }
+.obar-label { color: var(--ink); }
+.obar-track { height: 14px; background: var(--bg); border-radius: 3px; overflow: hidden; }
+.obar-fill { display: block; height: 100%; border-radius: 3px; background: var(--ink); }
+.fill-prescribed { background: var(--raise); }
+.fill-not_appropriate { background: var(--low); }
+.fill-acknowledged, .fill-patient_declined, .fill-dismissed { background: var(--rule-strong); }
+.obar-n { text-align: right; font-weight: 600; color: var(--ink); }
+.reasons + .reasons { margin-top: 0.75rem; }
+.reasons ol, .recent { margin: 0; padding-left: 1.2rem; font-size: var(--fs-sm); }
+.recent li { margin-bottom: 0.3rem; }
+
+/* ---------- threshold simulator ---------- */
+.sim { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr); gap: 1.25rem; align-items: start; }
+.sim-panel { background: var(--surface); border: 1px solid var(--rule); border-radius: var(--radius); padding: 1.25rem 1.4rem; }
+.sim-panel h2 { margin-bottom: 0.5rem; }
+.sim-control { display: flex; flex-direction: column; gap: 0.5rem; margin: 1rem 0; }
+.sim-control label { flex-direction: row; align-items: baseline; font-size: var(--fs-md); }
+.sim-chart { cursor: crosshair; touch-action: pan-y; }
+.sim-value { font-size: var(--fs-xl); color: var(--ink); margin-left: 0.3rem; }
+.sim-control input[type="range"] { width: 100%; accent-color: var(--ink); padding: 0; border: 0; }
+.sim-control button { align-self: flex-start; }
+.sim-scale { display: flex; justify-content: space-between; font-size: var(--fs-xs); color: var(--muted); }
+.sim-readouts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.75rem; margin-bottom: 0.75rem; }
+.sim-chart { width: 100%; height: auto; display: block; }
+.sim-legend { display: flex; gap: 1.25rem; flex-wrap: wrap; font-size: var(--fs-sm); color: var(--ink); margin-top: 0.5rem; }
+.sim-legend i { display: inline-block; width: 18px; height: 3px; vertical-align: middle; margin-right: 0.35rem; border-radius: 2px; }
+
 /* ---------- responsive ---------- */
 @media (max-width: 1000px) {
-  .split, .score, .model-page { grid-template-columns: minmax(0, 1fr); }
+  .split, .score, .model-page, .sim, .outcomes-grid { grid-template-columns: minmax(0, 1fr); }
+  .tiles-4 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .panel { position: static; }
 }
 @media (max-width: 1240px) {
@@ -279,6 +335,8 @@ fieldset { border: 0; margin: 0; padding: 0; }
 @media (max-width: 600px) {
   .filters { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .sim-readouts { grid-template-columns: 1fr; }
+  .obar { grid-template-columns: 8rem minmax(0, 1fr) 5.5rem; }
   .tabs { overflow-x: auto; }
   .hide-sm { display: none; }
   .tab { white-space: nowrap; padding: 0.55rem 0.6rem; }

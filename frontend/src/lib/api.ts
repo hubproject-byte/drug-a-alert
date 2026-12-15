@@ -4,6 +4,7 @@ import type {
   Action,
   ActionType,
   ModelHistory,
+  Outcomes,
   ModelInfo,
   Options,
   PatientDetail,
@@ -11,6 +12,7 @@ import type {
   PatientList,
   Prediction,
   Stats,
+  ThresholdSimulation,
   WorklistQuery,
 } from "./types";
 
@@ -56,6 +58,8 @@ export const api = {
   options: () => request<Options>("/options"),
   model: () => request<ModelInfo>("/model"),
   modelHistory: () => request<ModelHistory>("/model/history"),
+  thresholdSimulation: () => request<ThresholdSimulation>("/model/threshold-simulation"),
+  outcomes: () => request<Outcomes>("/outcomes"),
   patients: (q: WorklistQuery) => request<PatientList>(`/patients${query({ ...q })}`),
   patient: (id: number) => request<PatientDetail>(`/patients/${id}`),
   predict: (features: PatientFeatures) =>

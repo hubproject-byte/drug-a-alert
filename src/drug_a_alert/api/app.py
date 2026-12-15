@@ -28,7 +28,9 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
 from drug_a_alert.api.actions import ActionStore
+from drug_a_alert.api.clinical import interaction_risk, treatment_window, window_sort_key
 from drug_a_alert.api.monitoring import Metrics
+from drug_a_alert.api.outcomes import summarise
 from drug_a_alert.api.repository import PatientRepository
 from drug_a_alert.api.schemas import (
     FEATURE_COLUMNS,
@@ -39,16 +41,21 @@ from drug_a_alert.api.schemas import (
     Eligibility,
     ErrorResponse,
     Health,
+    InteractionRisk,
     MetricInfo,
     ModelHistory,
     ModelInfo,
     ModelRun,
+    Outcomes,
     PatientDetail,
     PatientFeatures,
     PatientList,
     PatientSummary,
     Prediction,
     Stats,
+    ThresholdPoint,
+    ThresholdSimulation,
+    TreatmentWindow,
     features_to_frame,
 )
 from drug_a_alert.api.settings import Settings, get_settings
@@ -133,6 +140,10 @@ def _prediction(row: pd.Series, model: AlertModel, features: pd.Series) -> Predi
         threshold=model.threshold,
         model_version=model.version,
         eligibility=_eligibility(features),
+        treatment_window=TreatmentWindow(
+            **treatment_window(features.get("DAYS_SYMPTOM_TO_DX"), load_params().alert.treatment_window_days)
+        ),
+        interaction_risk=InteractionRisk(**interaction_risk(features.get("CONTRAINDICATION_LEVEL"))),
         lowers_likelihood=_drivers(row.get("lowers_likelihood")),
         raises_likelihood=_drivers(row.get("raises_likelihood")),
     )
@@ -203,7 +214,8 @@ def list_patients(
     ),
     location_type: str | None = None,
     physician_type: str | None = None,
-    sort: str = Query("likelihood", pattern="^-?(likelihood|diagnosis_date|age|patient_id)$"),
+    sort: str = Query("likelihood", pattern="^-?(likelihood|window|diagnosis_date|age|patient_id)$"),
+    hide_high_interaction: bool = Query(False, description="Leave out patients with a high-level contraindication"),
     limit: int = Query(50, ge=1, le=200),
     offset: int = Query(0, ge=0),
     repo: PatientRepository = Depends(require_repo),
@@ -222,14 +234,25 @@ def list_patients(
         df = df[df["LOCATION_TYPE"] == location_type.upper()]
     if physician_type:
         df = df[df["PHYSICIAN_TYPE"] == physician_type.upper()]
+    if hide_high_interaction:
+        df = df[df["CONTRAINDICATION_LEVEL"] < 3]
+
+    window_days = load_params().alert.treatment_window_days
+    windows = df["DAYS_SYMPTOM_TO_DX"].map(lambda d: treatment_window(d, window_days))
+    df = df.assign(
+        window_info=windows,
+        window_rank=windows.map(lambda w: window_sort_key(w["status"], w["days_left"])),
+    )
 
     key = {
         "likelihood": "likelihood_of_treatment",
+        "window": "window_rank",
         "diagnosis_date": "DISEASEX_DT",
         "age": "PATIENT_AGE",
         "patient_id": "PATIENT_ID",
     }[sort.lstrip("-")]
-    df = df.sort_values([key, "PATIENT_ID"], ascending=[not sort.startswith("-"), True])
+    secondary = "likelihood_of_treatment" if key == "window_rank" else "PATIENT_ID"
+    df = df.sort_values([key, secondary], ascending=[not sort.startswith("-"), True])
     page = df.iloc[offset : offset + limit]
 
     items = [
@@ -248,6 +271,10 @@ def list_patients(
                 f"{r.lowers_likelihood[0]['label']}: {r.lowers_likelihood[0]['value']}" if r.lowers_likelihood else None
             ),
             status=r.status,
+            window_status=r.window_info["status"],
+            window_days_left=r.window_info["days_left"],
+            window_label=r.window_info["label"],
+            interaction_level=int(r.CONTRAINDICATION_LEVEL),
         )
         for r in page.itertuples()
     ]
@@ -302,6 +329,15 @@ def add_action(
         json.dumps({"event": "alert_action", "patient_id": patient_id, "action": req.action.value, "user": req.user})
     )
     return _action_model(saved)
+
+
+@router.get("/outcomes", response_model=Outcomes, tags=["alerts"], summary="What clinicians did with the alerts")
+def outcomes(
+    repo: PatientRepository = Depends(require_repo), actions: ActionStore = Depends(require_actions)
+) -> Outcomes:
+    """Alert acceptance and outcomes: latest action per alerted patient, broken down by outcome, place of
+    diagnosis and specialty, with the most common reasons for not prescribing."""
+    return Outcomes(**summarise(actions.all_actions(), repo.worklist()))
 
 
 @router.get("/stats", response_model=Stats, tags=["patients"], summary="Worklist summary counts")
@@ -398,6 +434,43 @@ def model_history(
         metrics=[MetricInfo(key=k, label=lbl, higher_is_better=hib) for k, (lbl, hib) in COMPARED_METRICS.items()],
         versions=versions,
         note=note,
+    )
+
+
+@router.get(
+    "/model/threshold-simulation",
+    response_model=ThresholdSimulation,
+    tags=["model"],
+    summary="What each alert threshold would do: alerts now, holdout precision and recall",
+    responses={404: {"model": ErrorResponse}},
+)
+def threshold_simulation(repo: PatientRepository = Depends(require_repo)) -> ThresholdSimulation:
+    """For thresholds 5–40%: how many current eligible patients would be alerted, and the
+    precision/recall that threshold achieved on patients the model never saw. Read-only:
+    the live threshold is changed in params.yaml through review, not from here."""
+    model = repo.model
+    curve = model.metadata.get("threshold_curve")
+    if not curve:
+        raise HTTPException(404, "This model has no threshold curve. Retrain: python -m drug_a_alert.pipeline train")
+    df = repo.worklist()
+    likelihood = df.loc[df["is_eligible"], "likelihood_of_treatment"].to_numpy()
+    n = len(likelihood)
+    points = [
+        ThresholdPoint(
+            threshold=pt["threshold"],
+            alerts_now=int((likelihood < pt["threshold"]).sum()),
+            alert_rate_now=float((likelihood < pt["threshold"]).mean()) if n else 0.0,
+            precision=pt["precision"],
+            recall=pt["recall"],
+        )
+        for pt in curve
+    ]
+    return ThresholdSimulation(
+        current_threshold=model.threshold,
+        eligible_patients=n,
+        holdout_patients=model.metadata.get("split", {}).get("n_holdout"),
+        model_version=model.version,
+        points=points,
     )
 
 

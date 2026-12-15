@@ -28,6 +28,22 @@ export interface Eligibility {
   is_eligible: boolean;
 }
 
+export type WindowStatus = "open" | "last_day" | "closed" | "unknown";
+
+export interface TreatmentWindow {
+  days_since_symptoms: number | null;
+  days_left: number | null;
+  status: WindowStatus;
+  label: string;
+}
+
+export interface InteractionRisk {
+  level: number;
+  label: "none" | "low" | "medium" | "high";
+  warning: boolean;
+  message: string | null;
+}
+
 export interface Prediction {
   likelihood_of_treatment: number;
   is_eligible: boolean;
@@ -35,6 +51,8 @@ export interface Prediction {
   threshold: number;
   model_version: string;
   eligibility: Eligibility;
+  treatment_window: TreatmentWindow;
+  interaction_risk: InteractionRisk;
   lowers_likelihood: Driver[];
   raises_likelihood: Driver[];
 }
@@ -83,6 +101,10 @@ export interface PatientSummary {
   alert: boolean;
   top_reason: string | null;
   status: Status;
+  window_status: WindowStatus;
+  window_days_left: number | null;
+  window_label: string;
+  interaction_level: number;
 }
 
 export interface PatientList {
@@ -137,6 +159,7 @@ export interface WorklistQuery {
   location_type?: string;
   physician_type?: string;
   sort?: string;
+  hide_high_interaction?: boolean;
   limit?: number;
   offset?: number;
 }
@@ -170,4 +193,43 @@ export interface ModelHistory {
   metrics: MetricInfo[];
   versions: ModelRun[]; // newest first
   note: string | null;
+}
+
+export interface ThresholdPoint {
+  threshold: number;
+  alerts_now: number;
+  alert_rate_now: number;
+  precision: number | null;
+  recall: number;
+}
+
+export interface ThresholdSimulation {
+  current_threshold: number;
+  eligible_patients: number;
+  holdout_patients: number | null;
+  model_version: string;
+  points: ThresholdPoint[];
+}
+
+export interface GroupOutcome {
+  group: string;
+  actioned: number;
+  prescribed: number;
+  not_appropriate: number;
+  prescribed_rate: number;
+}
+
+export interface Outcomes {
+  flagged: number;
+  actioned: number;
+  actioned_rate: number;
+  prescribed: number;
+  acceptance_rate: number | null;
+  by_outcome: Record<ActionType, number>;
+  by_place: GroupOutcome[];
+  by_specialty: GroupOutcome[];
+  top_reasons: Partial<Record<ActionType, { reason: string; count: number }[]>>;
+  by_day: { date: string; actioned: number }[];
+  recent: { id: number; patient_id: number; action: ActionType; reason: string | null; user: string; created_at: string; likelihood: number | null }[];
+  demo_actions: number;
 }

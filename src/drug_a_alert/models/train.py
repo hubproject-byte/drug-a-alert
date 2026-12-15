@@ -34,6 +34,7 @@ from drug_a_alert import config
 from drug_a_alert.config import Params, load_params
 from drug_a_alert.models.alert_model import AlertModel
 from drug_a_alert.models.evaluate import (
+    alert_threshold_table,
     best_f1_threshold,
     classification_metrics,
     classification_summary,
@@ -247,6 +248,17 @@ def train(table: pd.DataFrame, params: Params | None = None) -> TrainingResult:
     }
     metadata = _metadata(table, data, champion, cv_results, holdout, split, p)
     metadata["classification_holdout"] = classification
+    # Holdout trade-off at every threshold, for the UI's threshold simulator
+    curve = alert_threshold_table(y_te, p_te, thresholds=[round(t / 100, 2) for t in range(5, 41)])
+    metadata["threshold_curve"] = [
+        {
+            "threshold": float(r.threshold),
+            "alert_rate": round(float(r.alert_rate), 4),
+            "precision": None if r.alerts == 0 else round(float(r.alert_precision), 4),
+            "recall": round(float(r.untreated_coverage), 4),
+        }
+        for r in curve.itertuples()
+    ]
     model = AlertModel(
         pipeline=final,
         categorical_features=list(p.train.categorical_features),

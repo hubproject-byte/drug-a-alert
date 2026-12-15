@@ -8,6 +8,8 @@ afterEach(cleanup);
 const base: Prediction = {
   likelihood_of_treatment: 0.02, is_eligible: true, alert: true, threshold: 0.15, model_version: "v1",
   lowers_likelihood: [], raises_likelihood: [],
+  treatment_window: { days_since_symptoms: null, days_left: null, status: "unknown", label: "Symptom onset not recorded" },
+  interaction_risk: { level: 0, label: "none", warning: false, message: null },
   eligibility: {
     age: 15, min_age: 12, high_risk_age: 65, meets_min_age: true, high_risk_by_age: false,
     high_risk_conditions: ["Immunocompromised"], is_high_risk: true, is_eligible: true,

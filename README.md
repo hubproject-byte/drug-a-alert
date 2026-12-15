@@ -19,7 +19,7 @@ treated**, so the clinician can consider it at the point of diagnosis — plus a
 | Alert precision / recall / F1 | At the 15% threshold: precision **89.6%** (vs 80% if everyone were alerted), recall **48.1%**, F1 **0.63** |
 | Accuracy | Reported with its baseline: "always not treated" is 79.7% accurate and finds no one — so ranking (ROC-AUC) and precision/recall are the primary metrics |
 | Strongest driver | Place of diagnosis — ER/hospital/lab patients are treated far less often than office or telehealth |
-| Quality | 57 backend + 11 UI tests; CI with lint, coverage, **model quality gate** and containerised smoke test |
+| Quality | 80 backend + 22 UI tests; CI with lint, coverage, **model quality gate** and containerised smoke test |
 
 ## Where to find each deliverable
 
@@ -103,6 +103,10 @@ curl -X POST http://localhost:8000/api/v1/predict -H "Content-Type: application/
    result, a checklist of *why* they are flagged, the main drivers, and buttons to record the outcome. The
    *About the model* tab shows the serving model's test metrics compared with earlier versions
    (`GET /api/v1/model/history`, fed by an append-only run history written on every training run).
+   Each patient also shows a **treatment-window countdown** (Drug A must start within 5 days of symptoms) and
+   a **drug-interaction warning**; the worklist can sort by most urgent window. The **Outcomes** tab shows what
+   clinicians did with alerts (acceptance rate, reasons for not prescribing), and the **Alert threshold** tab
+   lets product and clinical leads see how a different threshold would change alert volume, precision and recall.
 5. **Delivery** — two containers (API + pipeline image, nginx UI) via `docker-compose.yml`; GitHub Actions runs
    lint, tests, a full retrain with a model quality gate, and a containerised smoke test on every PR.
 

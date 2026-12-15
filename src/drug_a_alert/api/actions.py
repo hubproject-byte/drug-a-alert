@@ -68,6 +68,12 @@ class ActionStore:
             ).fetchall()
         return [dict(r) for r in rows]
 
+    def all_actions(self) -> list[dict]:
+        """Every recorded action, oldest first (for outcome reporting)."""
+        with self._lock:
+            rows = self._conn.execute("SELECT * FROM alert_actions ORDER BY id").fetchall()
+        return [dict(r) for r in rows]
+
     def latest_status(self) -> dict[int, str]:
         """patient_id -> most recent action."""
         with self._lock:

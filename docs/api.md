@@ -17,6 +17,8 @@ All bodies are JSON with `lower_snake_case` fields. Every response includes an `
 | `GET` | `/api/v1/stats` | Worklist counts (eligible, flagged, open, actioned by status) |
 | `GET` | `/api/v1/options` | Allowed values for filters/forms (places, specialties, states, insurance) |
 | `GET` | `/api/v1/model` | Deployed model: version, type, threshold, holdout metrics |
+| `GET` | `/api/v1/model/threshold-simulation` | Alert volume now and holdout precision/recall for thresholds 5–40% (exploration only) |
+| `GET` | `/api/v1/outcomes` | What clinicians did with alerts: acceptance rate, outcome counts, by place/specialty, top reasons |
 | `GET` | `/api/v1/model/history` | Every trained version (newest first) with holdout metrics, quality-gate result and status: `serving`, `previous`, `newer_not_serving` |
 | `GET` | `/api/v1/metrics` | Monitoring: per-route requests/errors/latency; prediction count, alert rate, avg likelihood |
 | `GET` | `/health` | Liveness/readiness: `ok` or `degraded`, model version, patients loaded |
@@ -95,10 +97,23 @@ Response:
 | `eligible` | `true` / `false` | all |
 | `status` | `open`, `acknowledged`, `prescribed`, `not_appropriate`, `patient_declined`, `dismissed` | all |
 | `location_type`, `physician_type` | exact value from `/options` | all |
-| `sort` | `likelihood`, `diagnosis_date`, `age`, `patient_id`; prefix `-` for descending | `likelihood` (most urgent first) |
+| `sort` | `likelihood`, `window`, `diagnosis_date`, `age`, `patient_id`; prefix `-` for descending. `window` = most urgent treatment window first (last day, then days left, then unknown, then passed), ties by lowest likelihood | `likelihood` (least likely first) |
+| `hide_high_interaction` | `true` hides patients with a high (level ≥ 3) contraindicated-medication level | `false` |
 | `limit` / `offset` | 1–200 / ≥ 0 | 50 / 0 |
 
-Returns `{total, limit, offset, items: [{patient_id, diagnosis_date, age, location_type, likelihood_of_treatment, alert, top_reason, status, ...}]}`.
+Returns `{total, limit, offset, items: [{patient_id, diagnosis_date, age, location_type, likelihood_of_treatment, alert, top_reason, status, window_status, window_days_left, window_label, interaction_level, ...}]}`.
+
+Every prediction (`/predict`, `/patients/{id}`) also carries clinical context:
+
+```json
+"treatment_window": {"days_since_symptoms": 2, "days_left": 3, "status": "open", "label": "3 days left of 5"},
+"interaction_risk": {"level": 3, "label": "high", "warning": true,
+                     "message": "High-level contraindicated medication on record: check drug interactions before prescribing."}
+```
+
+The window counts from the first symptom in the 14 days before diagnosis to the diagnosis date, against
+`alert.treatment_window_days` (5) in `params.yaml`. `status` ∈ `open`, `last_day`, `closed`, `unknown` (no
+symptom recorded). These are information for the clinician; they do **not** change who is alerted.
 
 ## `POST /api/v1/patients/{id}/actions`
 
@@ -137,6 +152,28 @@ Each `python -m drug_a_alert.pipeline train` appends one record to `models/histo
 `status` compares each run with the model the API loaded at start-up: a run trained after it is
 `newer_not_serving` until the API restarts. With no history yet, the serving model's own metadata is returned
 as the only version, with a `note`. Precision, recall and F1 are for the alert (positive = not treated).
+
+## `GET /api/v1/model/threshold-simulation`
+
+```json
+{"current_threshold": 0.15, "eligible_patients": 2701, "holdout_patients": 517, "model_version": "…",
+ "points": [{"threshold": 0.15, "alerts_now": 1173, "alert_rate_now": 0.434, "precision": 0.896, "recall": 0.481}, "…"]}
+```
+
+`alerts_now` counts eligible patients in the app with likelihood below the threshold. `precision`/`recall`
+come from the holdout (`threshold_curve` in `models/metadata.json`, written by `train`). 404 if the model was
+trained before the curve existed — retrain. The page is for exploring: the live threshold only changes in
+`params.yaml`, after review.
+
+## `GET /api/v1/outcomes`
+
+Summarises the latest action per **flagged** patient: `flagged`, `actioned`, `actioned_rate`, `prescribed`,
+`acceptance_rate` (prescribed ÷ actioned), `by_outcome`, `by_place` and `by_specialty` (top 8 groups),
+`top_reasons` (per not-prescribed outcome), `by_day`, the 10 most `recent` actions, and `demo_actions` (count
+recorded by the synthetic `demo-seed` user, so the UI can label them).
+
+For a demo, `python -m drug_a_alert.api.demo_seed` posts 150 synthetic actions through the API (needs the API
+running; fixed seed). Delete `data/app/actions.db` to start clean.
 
 ## Status codes
 
