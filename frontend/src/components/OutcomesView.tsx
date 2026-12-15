@@ -44,7 +44,7 @@ export function OutcomesView({ refreshKey }: { refreshKey: number }) {
     <div className="outcomes">
       {data.demo_actions > 0 && (
         <p className="perf-note">
-          Includes {data.demo_actions.toLocaleString()} synthetic demo actions (recorded as user “demo-seed”). These are not real
+          Includes {data.demo_actions.toLocaleString()} synthetic demo outcomes (recorded as user “demo-seed”). These are not real
           clinical outcomes.
         </p>
       )}
