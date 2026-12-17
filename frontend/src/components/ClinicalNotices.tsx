@@ -13,9 +13,9 @@ export function ClinicalNotices({ window, risk }: { window: TreatmentWindow; ris
     <section className="notices" aria-label="Clinical context">
       <div className={`notice window-${window.status}`}>
         <p className="notice-title">
-          Treatment window: <strong>{window.label}</strong>
+          Treatment window (estimate): <strong>{window.label}</strong>
         </p>
-        <p className="notice-text">{WINDOW_NOTE[window.status]} Counted from symptom onset to the diagnosis date.</p>
+        <p className="notice-text">{WINDOW_NOTE[window.status]} Estimated from the first symptom recorded in the 14 days before diagnosis; the data has no onset date.</p>
       </div>
       {risk.message && (
         <div className={risk.warning ? "notice notice-warning" : "notice notice-info"} role={risk.warning ? "alert" : undefined}>

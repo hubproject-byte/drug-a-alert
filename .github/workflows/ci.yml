@@ -139,7 +139,7 @@ jobs:
         run: docker compose exec -T api python -m drug_a_alert.api.smoke_test
       - name: UI is served and proxies the API
         run: |
-          curl -fsS http://localhost:8080/ | grep -q "Drug A treatment-gap alerts"
+          curl -fsS http://localhost:8080/ | grep -q "Drug A Treatment - Review"
           curl -fsS http://localhost:8080/health | grep -q '"status":"ok"'
           echo "UI and proxy OK"
       - name: Show logs on failure

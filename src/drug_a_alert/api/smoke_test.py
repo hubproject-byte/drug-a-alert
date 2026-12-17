@@ -43,7 +43,7 @@ def call(base: str, method: str, path: str, body: dict | None = None) -> tuple[i
 
 
 def main(argv=None) -> int:
-    parser = argparse.ArgumentParser(description="Smoke-test the Drug A Alert API")
+    parser = argparse.ArgumentParser(description="Smoke-test the Drug A Treatment - Review API")
     parser.add_argument("--url", default="http://localhost:8000")
     base = parser.parse_args(argv).url.rstrip("/")
     results: list[tuple[str, bool, str]] = []

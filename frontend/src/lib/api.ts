@@ -1,4 +1,4 @@
-// Typed client for the Drug A Alert API. All network calls go through here, so
+// Typed client for the Drug A Treatment - Review API. All network calls go through here, so
 // error handling and the base URL live in one place.
 import type {
   Action,

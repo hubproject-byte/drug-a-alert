@@ -2,6 +2,29 @@
 
 A running log of every judgment call. Add to it as each step is built.
 
+## Requirements vs data: what this data can and cannot support
+
+The brief and the label assume facts the workbook does not record. Each gap below has a documented,
+switchable handling (`params.yaml`), so a reviewer can see exactly what the results do and do not mean.
+*(Added 2026-12-17 after a design review.)*
+
+| The brief or the label | What the data has | How it is handled |
+|---|---|---|
+| **Drug A within 5 days of symptom onset** | No onset date; only dated symptom records | **Kept as an estimate**: the earliest symptom recorded in the 14 days before diagnosis (`SYMPTOM_ONSET_DAYS`). Shown to the clinician, labelled "estimate"; **not** used for the label, eligibility or who is alerted. The 5-day rule itself cannot be verified with this data |
+| One diagnosis per patient | No episode ID; Disease X is re-recorded at each visit | The earliest Disease X record is the index diagnosis. A record more than 30 days after the previous one may be a new episode (43 patients); production should treat it as a new alert, with the rule agreed with clinical owners |
+| Order of events | Dates, no times | Model history stops the day before diagnosis; Drug A on or after the diagnosis date counts as treated (same day included) |
+| "Received Drug A" | Whether a Drug A record exists | TARGET means a Drug A record was found under that date rule. It does not prove treatment was appropriate, missed, or started within 5 days |
+| Eligibility: over 12, high risk | Birth year only; lung disease, cancer and smoking are not recorded | Age ≥ 12 from years (approximate at 12 and 65); the 6 recorded conditions; a missing record means *not recorded*, not *absent* |
+
+**What this means for the results:** precision, recall and ROC-AUC measure agreement with the *recorded*
+treatment label, not the rate of clinically missed treatment. The alert is a prompt for human review: the
+model does not diagnose, decide eligibility, prescribe, block care or prove that treatment was missed.
+
+**Why keep the 5-day estimate at all?** It is the clinically most important timing fact in the brief, and an
+honest estimate helps the reviewer prioritise ("last day" vs "window passed"). Removing it would hide the
+rule; using it in the label would claim a precision the data does not have. Showing it, labelled, is the
+middle path. If onset dates become available, the same field is replaced by the real value.
+
 ## Step 1 – Data cleaning
 
 | # | Issue found | Decision | Why |
