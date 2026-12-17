@@ -66,7 +66,11 @@ def stage_features() -> None:
         table = build_model_table(tables.fact_txn, tables.dim_patient, tables.dim_physician)
         write_table(table, MODEL_TABLE)
         MODEL_TABLE_CSV.parent.mkdir(parents=True, exist_ok=True)
-        table.assign(DISEASEX_DT=table["DISEASEX_DT"].dt.strftime("%Y-%m-%d")).to_csv(MODEL_TABLE_CSV, index=False)
+        # The deliverable holds the model table only; display-only UI columns stay in the Parquet copy
+        deliverable = table.drop(columns=["SYMPTOM_ONSET_DAYS"], errors="ignore")
+        deliverable.assign(DISEASEX_DT=deliverable["DISEASEX_DT"].dt.strftime("%Y-%m-%d")).to_csv(
+            MODEL_TABLE_CSV, index=False
+        )
         eligible = table["IS_ELIGIBLE"] == 1
         logger.info(
             "model_table: %d patients, %.1f%% treated, %d eligible, %d eligible & untreated",

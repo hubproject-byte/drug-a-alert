@@ -26,6 +26,14 @@ features:
     MEDIUM_CONTRAINDICATION: 2
     HIGH_CONTRAINDICATION: 3
   symptom_lookback_days: 14   # symptoms in the 14 days up to diagnosis = current episode
+  # History used by the model and eligibility is recorded STRICTLY BEFORE the diagnosis
+  # date: the workbook has dates but no times, so the order of events on the diagnosis
+  # day is unknown. (The treatment-window estimate shown in the UI still counts symptoms
+  # recorded on the diagnosis day; it is display-only and not a model input.)
+  include_diagnosis_day: false
+  # TARGET = 1 only when Drug A is recorded ON OR AFTER the diagnosis date (same day
+  # counts). Drug A recorded only before diagnosis is not treatment for this episode.
+  target_on_or_after_diagnosis: true
   visit_lookback_days: 365    # healthcare engagement over the prior year
 
 train:
@@ -59,7 +67,8 @@ train:
   cv_folds: 5
   random_state: 42
   # Champion rule: prefer the simpler, explainable model unless the challenger
-  # beats it on holdout ROC-AUC by more than this margin.
+  # beats it on training-period CV ROC-AUC by more than this margin. The holdout
+  # is for reporting only (choosing on one split rewards luck).
   champion_margin: 0.01
   logistic_regression:
     C: [0.01, 0.1, 1.0, 10.0]

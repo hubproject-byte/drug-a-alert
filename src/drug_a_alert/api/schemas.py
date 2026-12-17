@@ -81,9 +81,12 @@ class PatientFeatures(BaseModel):
     has_obesity: bool = False
     has_hypertension: bool = False
     has_mental_health_disorders: bool = False
-    num_symptoms: int = Field(0, ge=0, le=20, description="Distinct symptoms in the 14 days up to diagnosis")
+    num_symptoms: int = Field(0, ge=0, le=20, description="Distinct symptoms in the 14 days before the diagnosis date")
     days_symptom_to_dx: int = Field(
-        -1, ge=-1, le=14, description="Days from first symptom to diagnosis; -1 = none recorded"
+        -1,
+        ge=-1,
+        le=14,
+        description="Days from the first symptom (14 days before diagnosis) to diagnosis; -1 = none recorded",
     )
     has_difficulty_breathing: bool = False
     contraindication_level: int = Field(0, ge=0, le=3, description="0 none, 1 low, 2 medium, 3 high")

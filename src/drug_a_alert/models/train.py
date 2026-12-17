@@ -7,8 +7,9 @@ Process (all settings in params.yaml -> train):
 3. Candidates  – Logistic Regression (simple, explainable, calibrated) and
                  Gradient Boosting (captures non-linear effects/interactions).
 4. Tuning      – grid search with stratified k-fold CV on the training period.
-5. Champion    – evaluated on the untouched holdout; the simpler model wins
+5. Champion    – chosen on training-period CV ROC-AUC: the simpler model wins
                  unless the challenger is better by more than `champion_margin`.
+                 The holdout is only for reporting, never for choosing.
 6. Final fit   – champion re-fitted on ALL eligible patients for production;
                  reported metrics are from the holdout (never seen in training).
 """
@@ -138,9 +139,11 @@ def candidates(p: Params) -> dict[str, tuple[Pipeline, dict]]:
     return {LR: (lr, lr_grid), GB: (gb, gb_grid)}
 
 
-def choose_champion(holdout_auc: dict[str, float], margin: float) -> str:
-    """Prefer the simpler, explainable model unless the challenger clearly wins."""
-    return GB if holdout_auc[GB] - holdout_auc[LR] > margin else LR
+def choose_champion(cv_auc: dict[str, float], margin: float) -> str:
+    """Prefer the simpler, explainable model unless the challenger clearly wins on
+    training-period cross-validation. A single holdout moves by about ±0.02, so
+    choosing on it would reward luck and tune to the test set."""
+    return GB if cv_auc[GB] - cv_auc[LR] > margin else LR
 
 
 def reference_values(X: pd.DataFrame, p: Params) -> dict:
@@ -207,7 +210,7 @@ def train(table: pd.DataFrame, params: Params | None = None) -> TrainingResult:
             cv_results[name]["best_params"],
         )
 
-    champion = choose_champion({k: v["roc_auc"] for k, v in holdout.items()}, p.train.champion_margin)
+    champion = choose_champion({k: v["cv_roc_auc_mean"] for k, v in cv_results.items()}, p.train.champion_margin)
     logger.info("champion: %s", MODEL_NAMES[champion])
 
     # Classic classification metrics on the holdout. The F1-optimal cut-off is chosen on

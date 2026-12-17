@@ -12,14 +12,14 @@ treated**, so the clinician can consider it at the point of diagnosis — plus a
 
 | | |
 |---|---|
-| Data | 115k medical events → **4,020** diagnosed patients → **2,701** eligible → **1,173** flagged |
-| The gap | **80%** of eligible patients (2,155) were not treated |
-| Model | Logistic Regression — holdout ROC-AUC **0.68**, well calibrated (20.9% predicted vs 20.3% actual) |
+| Data | 115k medical events → **4,020** diagnosed patients → **2,678** eligible → **1,328** flagged |
+| The gap | **82%** of eligible patients (2,187) had no Drug A recorded on or after diagnosis |
+| Model | Logistic Regression — holdout ROC-AUC **0.69**, well calibrated (19.1% predicted vs 18.7% actual) |
 | Benchmark | 6 model families tuned with HyperOpt (XGBoost, LightGBM, RF, MLP, …): best only **+0.005** AUC over 25 splits → simplest, most explainable model kept; **Optuna** matches HyperOpt within 0.002 |
-| Alert precision / recall / F1 | At the 15% threshold: precision **89.6%** (vs 80% if everyone were alerted), recall **48.1%**, F1 **0.63** |
-| Accuracy | Reported with its baseline: "always not treated" is 79.7% accurate and finds no one — so ranking (ROC-AUC) and precision/recall are the primary metrics |
+| Alert precision / recall / F1 | At the 15% threshold: precision **89.5%** (vs 81% if everyone were alerted), recall **53.1%**, F1 **0.67** |
+| Accuracy | Reported with its baseline: "always not treated" is 81.3% accurate and finds no one — so ranking (ROC-AUC) and precision/recall are the primary metrics |
 | Strongest driver | Place of diagnosis — ER/hospital/lab patients are treated far less often than office or telehealth |
-| Quality | 80 backend + 22 UI tests; CI with lint, coverage, **model quality gate** and containerised smoke test |
+| Quality | 84 backend + 25 UI tests; CI with lint, coverage, **model quality gate** and containerised smoke test |
 
 ## Where to find each deliverable
 
@@ -121,10 +121,10 @@ All decisions, with technical and plain-language explanations: [`docs/assumption
 | Topic | Assumption |
 |---|---|
 | Diagnosis date | Earliest `DISEASE_X` record per patient |
-| Target | `TARGET = 1` if the patient has any Drug A record (89% are within 0–5 days of diagnosis) |
+| Target | `TARGET = 1` if Drug A is recorded **on or after** the diagnosis date (same day counts); Drug A only before diagnosis is not treatment for this episode |
 | Eligibility | "Over 12" read as **age ≥ 12**; age = diagnosis year − birth year |
 | High-risk conditions | All 6 conditions in the data count (Data Dictionary defines every CONDITIONS row as high risk); `DISEASE_X` excluded. Lung disease, cancer and smoking are not in the data |
-| No future information | Features use only records on or before diagnosis; symptoms from the 14 days before |
+| No future information | History (conditions, symptoms, medications) is recorded **strictly before** the diagnosis date — the data has no times, so same-day order is unknown; symptoms from the 14 days before. The UI's treatment-window estimate also counts diagnosis-day symptoms (display only) |
 | Model population | Trained and evaluated on eligible patients only (who the alert can fire for) |
 | Threshold | 15%, configurable in `params.yaml` — a business decision; trade-off table in the model report |
 | Patient data in the app | The cleaned case-study data stands in for the EMR; the actual outcome is not shown in the UI |
@@ -143,7 +143,7 @@ What a team would do next (details in [`docs/deployment.md`](docs/deployment.md)
 | Deployment | Docker Compose; images pushed to ghcr.io | Kubernetes / managed containers, staging → approval → production |
 | Monitoring | `/health`, `/metrics`, structured logs | Dashboards and alerts: latency, errors, data drift, alert rate, acceptance rate |
 
-**Known limitations:** moderate accuracy (ROC-AUC ≈ 0.68) — the model prioritises, the clinician decides;
+**Known limitations:** moderate accuracy (ROC-AUC ≈ 0.69) — the model prioritises, the clinician decides;
 data covers Apr–Jun 2022 only; missing physician/location data strongly predicts "not treated" (partly a
 data-quality signal); associations, not causes.
 

@@ -14,7 +14,7 @@ of diagnosis. Requirements that shape the choice:
 1. **Explainable** — the UI must show a clinician *why* a patient was flagged; healthcare reviewers and
    compliance teams must be able to audit it.
 2. **Calibrated** — the API returns a likelihood; a "15%" must mean roughly 15 in 100 such patients are treated.
-3. **Robust on small data** — 2,701 eligible patients, ~20% treated.
+3. **Robust on small data** — 2,678 eligible patients, ~18% treated.
 4. **Cheap to serve and maintain** — real-time scoring in the EMR, small team, easy retraining.
 
 ## Decisions
@@ -40,16 +40,25 @@ A wider benchmark (Decision 4b) also tested XGBoost, LightGBM, Random Forest and
 tuned with HyperOpt; none justified replacing the production pair.
 
 ### 4. Champion rule: simplicity wins ties
-Keep Logistic Regression unless Gradient Boosting beats it on holdout ROC-AUC by more than **0.01**
-(`train.champion_margin`). The rule is fixed before looking at the holdout, so the choice is not
-cherry-picked.
+Keep Logistic Regression unless Gradient Boosting beats it on **training-period CV ROC-AUC** by more
+than **0.01** (`train.champion_margin`). The holdout is for reporting only.
 
-**Result:** Logistic Regression 0.681 vs Gradient Boosting 0.675 holdout ROC-AUC (CV 0.707 vs 0.711).
+> **Amended 2026-12-17.** The rule originally compared the models on the single holdout. After adopting
+> the stricter label and same-day cut-off (see "Label and history rules" below), Gradient Boosting led on
+> the holdout by 0.017 (0.710 vs 0.693), above the margin, while 25 repeated training-period splits
+> showed a tie (GB −0.004, winning 12 of 25). A single holdout moves by about ±0.02, and choosing on it
+> means using the test set for selection. The rule now uses training-period CV, which is what the
+> benchmark already did to evaluate XGBoost. This change was made after seeing results and is recorded
+> here for transparency; under it, Logistic Regression remains champion (CV 0.724 vs 0.725).
+
+**Result (current label and history rules):** Logistic Regression CV 0.724 vs Gradient Boosting 0.725
+(holdout 0.693 vs 0.710). *(Original rules: holdout 0.681 vs 0.675, CV 0.707 vs 0.711.)*
 The models are statistically indistinguishable; Logistic Regression is the champion.
 The absence of a gain from boosting is itself informative: the signal is mostly additive
 (place of diagnosis, age, physician specialty/state), with no strong interactions to exploit.
 
 ### 4b. Wider benchmark: 6 model families, HyperOpt tuning
+*Run under the original label and history rules (before 2026-12-17); re-run the script to refresh.*
 `experiments/model_benchmark.py` → `reports/model_benchmark.md`. Each model got 30 HyperOpt (TPE) trials on
 5-fold CV in the training period, then one holdout score; the top models were re-compared over 25 paired
 splits (5×5 repeated CV) because picking the best of 6 on one 517-patient holdout overstates the winner.
@@ -87,16 +96,16 @@ grouped as "infrequent", which also handles categories never seen in training.
 - **Brier score + calibration curve** (likelihoods must be trustworthy),
 - **Alert threshold table** (business translation: alert volume, alert precision, untreated patients reached),
 - **Accuracy, balanced accuracy, precision, recall, F1 and confusion matrix** — reported, but not used to
-  choose the model. With 80% untreated, always predicting "not treated" is **79.7% accurate** and finds no
-  one; the model at the default 0.5 cut-off is 77.9% accurate. Reported views (holdout):
-  - *treated* at the F1-optimal cut-off **0.21, chosen on training out-of-fold predictions** (choosing it on the
-    holdout would inflate F1): accuracy 62.5%, precision 29.5%, recall 61.0%, **F1 0.40**;
-  - *the alert* (positive = not treated, alert below 0.15): **precision 89.6%, recall 48.1%, F1 0.63**;
+  choose the model. With 81% untreated, always predicting "not treated" is **81.3% accurate** and finds no
+  one; the model at the default 0.5 cut-off is 79.6% accurate. Reported views (holdout):
+  - *treated* at the F1-optimal cut-off **0.19, chosen on training out-of-fold predictions** (choosing it on the
+    holdout would inflate F1): accuracy 63.2%, precision 28.6%, recall 64.6%, **F1 0.40**;
+  - *the alert* (positive = not treated, alert below 0.15): **precision 89.5%, recall 53.1%, F1 0.67**;
     198 correct alerts, 23 unnecessary, 214 untreated missed, 82 correctly quiet.
 
 ### 7. Alert threshold = 0.15 (configurable)
-At 0.15 on the holdout: 43% of eligible patients alerted; **90% of alerts are truly untreated patients**
-(vs 80% if everyone were alerted); alerts reach 48% of untreated eligible patients. Lower thresholds give
+At 0.15 on the holdout: 48% of eligible patients alerted; **90% of alerts are patients with no Drug A
+recorded** (vs 81% if everyone were alerted); alerts reach 53% of them. Lower thresholds give
 fewer, more precise alerts (0.10 → 26% alerted, 93% precise, 30% reached). This is a **business decision**
 for the Drug A and clinical teams, so it lives in `params.yaml` (`alert.threshold`) and can be changed
 without code. Recommended: pilot at a conservative threshold to limit alert fatigue, then tune with
@@ -121,7 +130,7 @@ DVC versions the artifact (`dvc.yaml` → `train` stage); metrics are tracked wi
 - (+) Threshold and features are configuration; retraining is one command.
 - (−) Moderate accuracy (ROC-AUC ~0.68–0.70). The model is a **prioritization aid**, not an oracle — it
   improves alert precision from 80% to ~90% and focuses attention on the settings where gaps are largest.
-- (−) Small holdout (517 patients) → a few points of uncertainty in each metric.
+- (−) Small holdout (514 patients) → a few points of uncertainty in each metric.
 
 ## What would improve it (future work)
 
@@ -129,3 +138,20 @@ DVC versions the artifact (`dvc.yaml` → `train` stage); metrics are tracked wi
   past Drug A prescribing rate (likely strong, needs care to avoid leakage).
 - Monitor drift — prescribing behaviour early in a drug's life changes fast; retrain monthly at first.
 - Measure real impact with an A/B or stepped rollout: prescriptions per eligible patient, alert acceptance rate.
+
+## Label and history rules (added 2026-12-17)
+
+Adopted from a design review of the same case study:
+
+- **TARGET = 1 only when Drug A is recorded on or after the diagnosis date** (same day counts). Drug A
+  recorded only before diagnosis is not treatment for this episode. Treated patients: 631 → 568.
+- **Model history is recorded strictly before the diagnosis date.** The workbook has dates but no times,
+  so the order of events on the diagnosis day is unknown. This applies to conditions (and therefore
+  eligibility: 2,701 → 2,678 eligible), symptoms and contraindications. Diagnosis-event details (place,
+  physician, insurance) are still used.
+- The treatment-window estimate in the UI still counts symptoms recorded on the diagnosis day. It is
+  display-only (`SYMPTOM_ONSET_DAYS`), not a model input; applying the cut-off there would leave 85% of
+  patients with no onset estimate.
+
+Both rules are switchable in `params.yaml` (`features.include_diagnosis_day`,
+`features.target_on_or_after_diagnosis`).

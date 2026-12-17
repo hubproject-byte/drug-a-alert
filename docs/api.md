@@ -138,7 +138,7 @@ likelihood at that moment (201 Created). The patient's status becomes the latest
   "metrics": [{"key": "roc_auc", "label": "ROC-AUC", "higher_is_better": true}, "..."],
   "versions": [
     {"model_version": "20261215100055-…", "status": "serving", "alert_threshold": 0.15, "passes_gate": true,
-     "metrics": {"roc_auc": 0.681, "pr_auc": 0.322, "brier": 0.155, "alert_precision": 0.896,
+     "metrics": {"roc_auc": 0.693, "pr_auc": 0.296, "brier": 0.145, "alert_precision": 0.895,
                  "alert_recall": 0.481, "alert_f1": 0.626, "alert_rate": 0.427, "accuracy": 0.625,
                  "treated_f1": 0.398, "baseline_accuracy": 0.797, "f1_threshold": 0.21},
      "trained_at": "2026-12-15T10:00:55+00:00", "git_commit": "8ddc6a4", "training_data_sha256": "63f94630…"},
@@ -156,7 +156,7 @@ as the only version, with a `note`. Precision, recall and F1 are for the alert (
 ## `GET /api/v1/model/threshold-simulation`
 
 ```json
-{"current_threshold": 0.15, "eligible_patients": 2701, "holdout_patients": 517, "model_version": "…",
+{"current_threshold": 0.15, "eligible_patients": 2678, "holdout_patients": 514, "model_version": "…",
  "points": [{"threshold": 0.15, "alerts_now": 1173, "alert_rate_now": 0.434, "precision": 0.896, "recall": 0.481}, "…"]}
 ```
 

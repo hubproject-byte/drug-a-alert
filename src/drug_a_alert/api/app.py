@@ -141,7 +141,10 @@ def _prediction(row: pd.Series, model: AlertModel, features: pd.Series) -> Predi
         model_version=model.version,
         eligibility=_eligibility(features),
         treatment_window=TreatmentWindow(
-            **treatment_window(features.get("DAYS_SYMPTOM_TO_DX"), load_params().alert.treatment_window_days)
+            **treatment_window(
+                features.get("SYMPTOM_ONSET_DAYS", features.get("DAYS_SYMPTOM_TO_DX")),
+                load_params().alert.treatment_window_days,
+            )
         ),
         interaction_risk=InteractionRisk(**interaction_risk(features.get("CONTRAINDICATION_LEVEL"))),
         lowers_likelihood=_drivers(row.get("lowers_likelihood")),
@@ -238,7 +241,8 @@ def list_patients(
         df = df[df["CONTRAINDICATION_LEVEL"] < 3]
 
     window_days = load_params().alert.treatment_window_days
-    windows = df["DAYS_SYMPTOM_TO_DX"].map(lambda d: treatment_window(d, window_days))
+    onset_col = "SYMPTOM_ONSET_DAYS" if "SYMPTOM_ONSET_DAYS" in df.columns else "DAYS_SYMPTOM_TO_DX"
+    windows = df[onset_col].map(lambda d: treatment_window(d, window_days))
     df = df.assign(
         window_info=windows,
         window_rank=windows.map(lambda w: window_sort_key(w["status"], w["days_left"])),

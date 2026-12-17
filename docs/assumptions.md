@@ -74,7 +74,10 @@ data. On the provided workbook, all checks pass.
 Built by `python -m drug_a_alert.pipeline all`.
 
 **Guiding rule — no peeking into the future.** The EMR alert fires at the moment of diagnosis, so every
-feature uses only information recorded **on or before** the diagnosis date. Only TARGET looks forward.
+feature uses only history recorded **strictly before** the diagnosis date (the data has dates but no
+times, so the order of events on the diagnosis day is unknown). Details of the diagnosis event itself —
+place, physician, insurance — are used. Only TARGET looks forward. *(Tightened on 2026-12-17 from "on or
+before"; see ADR 0002.)*
 
 ### How model_table is generated (pipeline walkthrough)
 
@@ -110,7 +113,7 @@ scoring one patient alone gives exactly the same features as the batch run.
 | Column | How it is built | Why |
 |---|---|---|
 | PATIENT_ID | One row per patient | Exercise requirement |
-| TARGET | 1 if the patient has any Drug A record, else 0 (631 treated = 15.7%) | Matches the sheet's definition. 89% of treatments are 0–5 days after first diagnosis; ~10% are dated a few days *before* the recorded diagnosis (likely record lag), so no time window is imposed |
+| TARGET | 1 if Drug A is recorded on or after the diagnosis date, else 0 (568 treated = 14.1%) | Same day counts (no times in the data). Drug A recorded only *before* diagnosis (63 patients) is not treatment for this episode. TARGET means a Drug A record exists under this rule, not confirmed treatment within 5 days of symptoms |
 | DISEASEX_DT | Earliest DISEASE_X condition date | 12% of patients have several DISEASE_X records; the first is when the alert would fire |
 | PATIENT_AGE | Diagnosis year − birth year | Only birth year is available, so age may be off by up to 1 year |
 | PATIENT_GENDER | From dim_patient (all M/F in the data) | — |
@@ -140,7 +143,7 @@ scoring one patient alone gives exactly the same features as the batch run.
 - All diagnoses fall between Apr and Jul 2022, so the model reflects early Drug A prescribing behaviour.
 
 ### What the table already tells us
-- **2,701 patients are eligible, and 2,155 of them (80%) were not treated** — the gap the alert is meant to close.
+- **2,678 patients are eligible, and 2,187 of them (82%) had no Drug A recorded on or after diagnosis** — the gap the alert is meant to close.
 - No patient under 12 was treated (consistent with the label).
 - Treatment rises with age (14% for 12–64 vs 24% for 65+) and with number of conditions (8% with none → ~25% with 4+).
 
@@ -183,7 +186,7 @@ into six groups — the number comes from covering those reasons, not from addin
 1. **INSURANCE_TYPE** — how the patient pays (Commercial, Medicare, Medicaid, Unspecified).
    *Example:* a 70-year-old on Medicare. *Why:* affects affordability — 22% of Medicare patients were treated vs 9% on Medicaid.
 2–7. **HAS_DIABETES, HAS_HEART_DISEASE, HAS_IMMUNOCOMPROMISED, HAS_OBESITY, HAS_HYPERTENSION,
-   HAS_MENTAL_HEALTH_DISORDERS** — 1 if the patient had that condition on or before diagnosis.
+   HAS_MENTAL_HEALTH_DISORDERS** — 1 if the patient had that condition recorded before the diagnosis date.
    *Example:* diabetic + obese → HAS_DIABETES = 1, HAS_OBESITY = 1, others 0.
    *Why:* NUM_CONDITIONS says *how many*; these say *which*. Needed to explain alerts in the UI.
 8. **NUM_BRIEF_CONDITIONS** — count of only the 4 conditions the brief names (no hypertension / mental health).
@@ -216,21 +219,21 @@ Full details: `reports/model_report.md` (auto-generated, latest numbers) and
 
 | # | Decision | Why |
 |---|---|---|
-| 1 | Train and evaluate on **eligible patients only** (2,701) | The alert only fires for them; including under-12s (never treated) inflates scores (0.755 vs 0.70 ROC-AUC) without helping |
+| 1 | Train and evaluate on **eligible patients only** (2,678) | The alert only fires for them; including under-12s (never treated) inflates scores (0.72 vs 0.69 ROC-AUC) without helping |
 | 2 | **Time-based test**: latest ~20% of diagnoses held out | Mimics production — learn from the past, predict the future |
 | 3 | Compare **Logistic Regression** and **Gradient Boosting** | Simple + explainable vs flexible; standard pair for tabular data |
-| 4 | **Simplicity wins ties** (challenger must win by > 0.01 ROC-AUC) | Rule fixed before testing; explainability matters in healthcare |
+| 4 | **Simplicity wins ties** (challenger must win by > 0.01 training-period CV ROC-AUC) | Explainability matters in healthcare; the holdout is for reporting, never for choosing (rule amended 2026-12-17, see ADR 0002) |
 | 5 | Condition **flags** as inputs, not the counts | Counts are sums of the flags (redundant); flags explain better; no accuracy loss |
 | 6 | Alert threshold **0.15**, set in params.yaml | Balances alert volume vs precision; a business decision, changeable without code |
 | 7 | Explanations = **what-if vs a typical patient** | Shows clinicians the top reasons in plain words; works for any model type |
-| 9 | Accuracy, precision, recall, F1 and confusion matrix **reported but not used for selection**; F1 cut-off chosen on training out-of-fold predictions | With 80% untreated, "always not treated" is 79.7% accurate and useless; choosing a cut-off on the test set would inflate F1 |
+| 9 | Accuracy, precision, recall, F1 and confusion matrix **reported but not used for selection**; F1 cut-off chosen on training out-of-fold predictions | With 81% untreated, "always not treated" is 81.3% accurate and useless; choosing a cut-off on the test set would inflate F1 |
 | 10 | **Optuna** run as a second tuner | Matches HyperOpt within 0.002 ROC-AUC — tuning is not the bottleneck |
 | 8 | **Benchmarked 6 model families with HyperOpt** (XGBoost, LightGBM, RF, MLP, GB, LR) | Best challenger (XGBoost) only +0.005 ROC-AUC over 25 splits — below the 0.01 margin and within noise; LR kept |
 
-**Results (holdout):** Logistic Regression ROC-AUC 0.681 (Gradient Boosting 0.675) → Logistic Regression
-chosen. Probabilities are well calibrated (avg 20.9% predicted vs 20.3% actual). At threshold 0.15, 90% of
-alerts point at truly untreated patients (vs 80% baseline) and the alerts reach about half of untreated
-eligible patients. Strongest drivers: place of diagnosis, age, physician state and specialty.
+**Results (holdout, 514 patients):** Logistic Regression ROC-AUC 0.693, CV 0.724 (Gradient Boosting 0.710,
+CV 0.725 — a tie on CV, so Logistic Regression is kept). Probabilities are well calibrated (avg 19.1% predicted
+vs 18.7% actual). At threshold 0.15, 90% of alerts point at patients with no Drug A recorded (vs 81% baseline)
+and the alerts reach 53% of them. Strongest drivers: place of diagnosis, age, physician state and specialty.
 
 ### Step 3 in plain language
 
@@ -261,9 +264,9 @@ information (e.g. symptom severity, the doctor's past prescribing), not a more c
 Details: `reports/model_benchmark.md`.
 
 **What about accuracy?** Because 8 in 10 eligible patients weren't treated, a "model" that always answers
-"not treated" is right 80% of the time while finding nobody — so accuracy flatters useless models. What
+"not treated" is right 81% of the time while finding nobody — so accuracy flatters useless models. What
 matters for the alert is: when it fires, is it right (precision **90%**), and how many untreated patients does
-it reach (recall **48%**)? We report accuracy anyway, next to that do-nothing baseline, so the comparison is
+it reach (recall **53%**)? We report accuracy anyway, next to that do-nothing baseline, so the comparison is
 honest. Details: the "Accuracy, precision, recall and F1" section of `reports/model_report.md`.
 
 **What drives it.** Where the patient was diagnosed matters most: patients diagnosed in hospitals, ERs and
@@ -313,8 +316,8 @@ diagnosed ("Last day", "2 days left", "Window passed") and a warning if they tak
 interact with Drug A. The *Outcomes* tab answers "are the alerts working?": of the alerts someone acted on,
 how many led to a prescription, and the most common reasons they didn't (e.g. "severe renal impairment" —
 something the model can't see). The *Alert threshold* tab has a slider: move it from 15% to 25% and you see
-that about 640 more patients would be alerted, they'd reach 73% of untreated patients instead of 48%, but a
-slightly smaller share of alerts would be right (87% instead of 90%). It only shows the effect; changing the
+that about 560 more patients would be alerted, they'd reach 74% of untreated patients instead of 53%, but a
+slightly smaller share of alerts would be right (88% instead of 90%). It only shows the effect; changing the
 real threshold is a reviewed change to the settings file.
 
 **Why two pieces instead of one.** The screen and the engine change for different reasons and at different

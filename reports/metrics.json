@@ -1,196 +1,196 @@
 {
-  "model_version": "20261215102907-logistic_regression-63f94630",
+  "model_version": "20261217073720-logistic_regression-e2403995",
   "champion": "logistic_regression",
   "split": {
     "population": "eligible",
-    "n_patients": 2701,
+    "n_patients": 2678,
     "cutoff_date": "2022-06-25",
-    "n_train": 2184,
-    "n_holdout": 517,
-    "train_treated_rate": 0.20192307692307693,
-    "holdout_treated_rate": 0.20309477756286268
+    "n_train": 2164,
+    "n_holdout": 514,
+    "train_treated_rate": 0.18253234750462108,
+    "holdout_treated_rate": 0.1867704280155642
   },
   "cv": {
     "logistic_regression": {
       "best_params": {
         "C": 1.0
       },
-      "cv_roc_auc_mean": 0.7069703432609113,
-      "cv_roc_auc_std": 0.032281701583633846
+      "cv_roc_auc_mean": 0.7236427519535559,
+      "cv_roc_auc_std": 0.032093451439816144
     },
     "gradient_boosting": {
       "best_params": {
         "learning_rate": 0.1,
-        "max_depth": 2,
+        "max_depth": 3,
         "max_iter": 200
       },
-      "cv_roc_auc_mean": 0.7107830312379217,
-      "cv_roc_auc_std": 0.03269053832062943
+      "cv_roc_auc_mean": 0.7254832203166977,
+      "cv_roc_auc_std": 0.029602375597525488
     }
   },
   "holdout": {
     "logistic_regression": {
-      "n": 517,
-      "treated_rate": 0.20309477756286268,
-      "roc_auc": 0.6812297734627832,
-      "pr_auc": 0.3221115044463668,
-      "brier": 0.15451947630982807,
-      "log_loss": 0.478124739751635,
-      "mean_predicted": 0.20903258973993152
+      "n": 514,
+      "treated_rate": 0.1867704280155642,
+      "roc_auc": 0.6930322966507176,
+      "pr_auc": 0.2961164758986854,
+      "brier": 0.1450188386494148,
+      "log_loss": 0.45361818431084433,
+      "mean_predicted": 0.1909507816592129
     },
     "gradient_boosting": {
-      "n": 517,
-      "treated_rate": 0.20309477756286268,
-      "roc_auc": 0.6751271382339344,
-      "pr_auc": 0.3176011297701224,
-      "brier": 0.15407952273817876,
-      "log_loss": 0.48198672638020423,
-      "mean_predicted": 0.20883505250333614
+      "n": 514,
+      "treated_rate": 0.1867704280155642,
+      "roc_auc": 0.7097787081339713,
+      "pr_auc": 0.33565910157941414,
+      "brier": 0.14142921270800907,
+      "log_loss": 0.44856789555661564,
+      "mean_predicted": 0.18479546295816485
     }
   },
   "alert_at_threshold": {
     "threshold": 0.15,
-    "alerts": 221,
-    "alert_rate": 0.4274661508704062,
-    "alert_precision": 0.8959276018099548,
-    "untreated_coverage": 0.48058252427184467,
-    "treated_alerted": 23
+    "alerts": 248,
+    "alert_rate": 0.48249027237354086,
+    "alert_precision": 0.8951612903225806,
+    "untreated_coverage": 0.5311004784688995,
+    "treated_alerted": 26
   },
   "classification": {
     "baseline": {
       "predicts": "not treated",
-      "accuracy": 0.7969052224371374,
+      "accuracy": 0.8132295719844358,
       "recall_treated": 0.0,
       "f1_treated": 0.0
     },
     "treated_at_0_5": {
       "positive": "treated",
       "threshold": 0.5,
-      "n": 517,
-      "accuracy": 0.7794970986460348,
-      "balanced_accuracy": 0.5103675450762829,
-      "precision": 0.2857142857142857,
-      "recall": 0.05714285714285714,
-      "f1": 0.09523809523809523,
-      "tn": 397,
-      "fp": 15,
-      "fn": 99,
-      "tp": 6
+      "n": 514,
+      "accuracy": 0.7957198443579766,
+      "balanced_accuracy": 0.4972587719298246,
+      "precision": 0.15384615384615385,
+      "recall": 0.020833333333333332,
+      "f1": 0.03669724770642202,
+      "tn": 407,
+      "fp": 11,
+      "fn": 94,
+      "tp": 2
     },
     "treated_at_f1_threshold": {
       "positive": "treated",
-      "threshold": 0.21,
-      "n": 517,
-      "accuracy": 0.6247582205029013,
-      "balanced_accuracy": 0.6190822931114194,
-      "precision": 0.29493087557603687,
-      "recall": 0.6095238095238096,
-      "f1": 0.39751552795031053,
-      "tn": 259,
-      "fp": 153,
-      "fn": 41,
-      "tp": 64
+      "threshold": 0.19,
+      "n": 514,
+      "accuracy": 0.632295719844358,
+      "balanced_accuracy": 0.6375099681020734,
+      "precision": 0.2857142857142857,
+      "recall": 0.6458333333333334,
+      "f1": 0.3961661341853035,
+      "tn": 263,
+      "fp": 155,
+      "fn": 34,
+      "tp": 62
     },
     "alert": {
       "positive": "untreated",
       "threshold": 0.15,
-      "n": 517,
-      "accuracy": 0.5415860735009671,
-      "balanced_accuracy": 0.6307674526121128,
-      "precision": 0.8959276018099548,
-      "recall": 0.48058252427184467,
-      "f1": 0.6255924170616114,
-      "tn": 82,
-      "fp": 23,
-      "fn": 214,
-      "tp": 198
+      "n": 514,
+      "accuracy": 0.5680933852140078,
+      "balanced_accuracy": 0.630133572567783,
+      "precision": 0.8951612903225806,
+      "recall": 0.5311004784688995,
+      "f1": 0.6666666666666666,
+      "tn": 70,
+      "fp": 26,
+      "fn": 196,
+      "tp": 222
     }
   },
   "feature_importance": [
     {
       "feature": "LOCATION_TYPE",
-      "auc_drop_mean": 0.0779,
-      "auc_drop_std": 0.0245
+      "auc_drop_mean": 0.0986,
+      "auc_drop_std": 0.0219
     },
     {
       "feature": "PATIENT_AGE",
-      "auc_drop_mean": 0.0271,
-      "auc_drop_std": 0.0134
-    },
-    {
-      "feature": "PHYSICIAN_STATE",
-      "auc_drop_mean": 0.0145,
-      "auc_drop_std": 0.0143
+      "auc_drop_mean": 0.0186,
+      "auc_drop_std": 0.0097
     },
     {
       "feature": "PHYSICIAN_TYPE",
-      "auc_drop_mean": 0.0134,
-      "auc_drop_std": 0.009
+      "auc_drop_mean": 0.017,
+      "auc_drop_std": 0.0079
     },
     {
-      "feature": "HAS_OBESITY",
-      "auc_drop_mean": 0.007,
-      "auc_drop_std": 0.0029
-    },
-    {
-      "feature": "DAYS_SYMPTOM_TO_DX",
-      "auc_drop_mean": 0.0058,
-      "auc_drop_std": 0.0033
-    },
-    {
-      "feature": "HAS_IMMUNOCOMPROMISED",
-      "auc_drop_mean": 0.0025,
-      "auc_drop_std": 0.0042
-    },
-    {
-      "feature": "HAS_MENTAL_HEALTH_DISORDERS",
-      "auc_drop_mean": 0.002,
-      "auc_drop_std": 0.0031
-    },
-    {
-      "feature": "HAS_DIABETES",
-      "auc_drop_mean": 0.0018,
-      "auc_drop_std": 0.0017
-    },
-    {
-      "feature": "PATIENT_GENDER",
-      "auc_drop_mean": 0.0012,
-      "auc_drop_std": 0.0017
-    },
-    {
-      "feature": "CONTRAINDICATION_LEVEL",
-      "auc_drop_mean": 0.0009,
-      "auc_drop_std": 0.0031
+      "feature": "PHYSICIAN_STATE",
+      "auc_drop_mean": 0.0153,
+      "auc_drop_std": 0.0108
     },
     {
       "feature": "NUM_SYMPTOMS",
+      "auc_drop_mean": 0.0129,
+      "auc_drop_std": 0.0047
+    },
+    {
+      "feature": "HAS_OBESITY",
+      "auc_drop_mean": 0.0079,
+      "auc_drop_std": 0.003
+    },
+    {
+      "feature": "HAS_MENTAL_HEALTH_DISORDERS",
+      "auc_drop_mean": 0.0018,
+      "auc_drop_std": 0.0022
+    },
+    {
+      "feature": "HAS_DIABETES",
+      "auc_drop_mean": 0.0013,
+      "auc_drop_std": 0.0018
+    },
+    {
+      "feature": "HAS_HEART_DISEASE",
+      "auc_drop_mean": 0.001,
+      "auc_drop_std": 0.0019
+    },
+    {
+      "feature": "HAS_DIFFICULTY_BREATHING",
+      "auc_drop_mean": 0.0008,
+      "auc_drop_std": 0.001
+    },
+    {
+      "feature": "HAS_IMMUNOCOMPROMISED",
+      "auc_drop_mean": 0.0007,
+      "auc_drop_std": 0.0032
+    },
+    {
+      "feature": "NUM_VISITS_PRIOR_YEAR",
       "auc_drop_mean": 0.0005,
       "auc_drop_std": 0.001
     },
     {
-      "feature": "NUM_VISITS_PRIOR_YEAR",
-      "auc_drop_mean": 0.0003,
-      "auc_drop_std": 0.0006
-    },
-    {
-      "feature": "HAS_DIFFICULTY_BREATHING",
-      "auc_drop_mean": -0.0006,
-      "auc_drop_std": 0.0012
-    },
-    {
-      "feature": "HAS_HEART_DISEASE",
-      "auc_drop_mean": -0.0007,
-      "auc_drop_std": 0.0022
-    },
-    {
       "feature": "HAS_HYPERTENSION",
-      "auc_drop_mean": -0.001,
-      "auc_drop_std": 0.0041
+      "auc_drop_mean": 0.0003,
+      "auc_drop_std": 0.0039
+    },
+    {
+      "feature": "CONTRAINDICATION_LEVEL",
+      "auc_drop_mean": -0.0,
+      "auc_drop_std": 0.0033
+    },
+    {
+      "feature": "PATIENT_GENDER",
+      "auc_drop_mean": -0.0005,
+      "auc_drop_std": 0.0017
+    },
+    {
+      "feature": "DAYS_SYMPTOM_TO_DX",
+      "auc_drop_mean": -0.0008,
+      "auc_drop_std": 0.0009
     },
     {
       "feature": "INSURANCE_TYPE",
-      "auc_drop_mean": -0.0013,
-      "auc_drop_std": 0.0034
+      "auc_drop_mean": -0.002,
+      "auc_drop_std": 0.0019
     }
   ]
 }

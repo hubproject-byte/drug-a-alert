@@ -61,6 +61,8 @@ class FeatureParams:
     contraindication_levels: dict[str, int] = field(default_factory=dict)
     symptom_lookback_days: int = 14
     visit_lookback_days: int = 365
+    include_diagnosis_day: bool = False
+    target_on_or_after_diagnosis: bool = True
 
 
 @dataclass(frozen=True)
@@ -115,6 +117,8 @@ def load_params(path: Path = PARAMS_PATH) -> Params:
             contraindication_levels=dict(feats["contraindication_levels"]),
             symptom_lookback_days=feats["symptom_lookback_days"],
             visit_lookback_days=feats["visit_lookback_days"],
+            include_diagnosis_day=bool(feats.get("include_diagnosis_day", False)),
+            target_on_or_after_diagnosis=bool(feats.get("target_on_or_after_diagnosis", True)),
         ),
         train=_train_params(raw.get("train", {})),
         alert=AlertParams(**raw.get("alert", {})),
