@@ -2,6 +2,14 @@ import type { ActionType, Status } from "./types";
 
 export const pct = (x: number, digits = 0) => `${(x * 100).toFixed(digits)}%`;
 
+/** A likelihood as a whole percent. A model never predicts exactly 0, so values that would round
+ * to 0% (or 100%) are shown as "<1%" (">99%") rather than suggesting certainty. */
+export const formatLikelihood = (x: number) => {
+  if (x > 0 && x < 0.005) return "<1%";
+  if (x < 1 && x >= 0.995) return ">99%";
+  return pct(x);
+};
+
 /** Effect on likelihood in percentage points, e.g. −0.123 -> "−12 pts". */
 export const points = (effect: number) => {
   const p = Math.round(effect * 100);

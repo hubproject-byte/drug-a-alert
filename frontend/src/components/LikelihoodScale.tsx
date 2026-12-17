@@ -1,4 +1,4 @@
-import { pct } from "../lib/format";
+import { formatLikelihood, pct } from "../lib/format";
 
 interface Props {
   likelihood: number;
@@ -21,10 +21,10 @@ export function LikelihoodScale({ likelihood, threshold, eligible, alert }: Prop
   const flagClass = !eligible ? "flag flag-muted" : alert ? "flag flag-low" : "flag flag-ok";
 
   return (
-    <div className="scale" aria-label={`Likelihood of treatment ${pct(likelihood)}, ${flag}`}>
+    <div className="scale" aria-label={`Likelihood of treatment ${formatLikelihood(likelihood)}, ${flag}`}>
       <div className="scale-reading">
         <span className="scale-name">Likelihood of treatment</span>
-        <span className="scale-value">{pct(likelihood)}</span>
+        <span className="scale-value">{formatLikelihood(likelihood)}</span>
         <span className={flagClass}>{flag}</span>
       </div>
       <div className="scale-track" aria-hidden="true">

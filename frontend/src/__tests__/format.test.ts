@@ -17,3 +17,13 @@ describe("format helpers", () => {
     expect(humanize("TX")).toBe("TX");
   });
 });
+
+describe("formatLikelihood", () => {
+  it("never shows a likelihood as exactly 0% or 100%", async () => {
+    const { formatLikelihood } = await import("../lib/format");
+    expect(formatLikelihood(0.0049)).toBe("<1%");
+    expect(formatLikelihood(0.0051)).toBe("1%");
+    expect(formatLikelihood(0.137)).toBe("14%");
+    expect(formatLikelihood(0.996)).toBe(">99%");
+  });
+});
