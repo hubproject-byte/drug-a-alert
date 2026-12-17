@@ -15,7 +15,7 @@ treated**, so the clinician can consider it at the point of diagnosis — plus a
 | Data | 115k medical events → **4,020** diagnosed patients → **2,678** eligible → **1,328** flagged |
 | The gap | **82%** of eligible patients (2,187) had no Drug A recorded on or after diagnosis |
 | Model | Logistic Regression — holdout ROC-AUC **0.69**, well calibrated (19.1% predicted vs 18.7% actual) |
-| Benchmark | 6 model families tuned with HyperOpt (XGBoost, LightGBM, RF, MLP, …): best only **+0.005** AUC over 25 splits → simplest, most explainable model kept; **Optuna** matches HyperOpt within 0.002 |
+| Benchmark | 6 model families tuned with HyperOpt (XGBoost, LightGBM, RF, MLP, …): best only **+0.006** AUC over 25 splits → simplest, most explainable model kept; **Optuna** matches HyperOpt within 0.002 |
 | Alert precision / recall / F1 | At the 15% threshold: precision **89.5%** (vs 81% if everyone were alerted), recall **53.1%**, F1 **0.67** |
 | Accuracy | Reported with its baseline: "always not treated" is 81.3% accurate and finds no one — so ranking (ROC-AUC) and precision/recall are the primary metrics |
 | Strongest driver | Place of diagnosis — ER/hospital/lab patients are treated far less often than office or telehealth |
@@ -41,6 +41,7 @@ treated**, so the clinician can consider it at the point of diagnosis — plus a
 | 7 · Team structure, standards, review, quality gates, CI/CD, monitoring, onboarding, mentoring | [`docs/team-and-engineering.md`](docs/team-and-engineering.md) · [`CONTRIBUTING.md`](CONTRIBUTING.md) |
 | Optional · CI/CD | [`.github/workflows/ci.yml`](.github/workflows/ci.yml) · [`docs/ci-cd.md`](docs/ci-cd.md) |
 | Architecture diagram | [`docs/images/architecture-overview.png`](docs/images/architecture-overview.png) |
+| Stakeholder demo guide (deck walkthrough, live demo, glossary, every "why") | [`docs/demo-guide.md`](docs/demo-guide.md) |
 
 ## Quick start with Docker (recommended)
 

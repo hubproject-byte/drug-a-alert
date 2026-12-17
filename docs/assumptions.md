@@ -228,7 +228,7 @@ Full details: `reports/model_report.md` (auto-generated, latest numbers) and
 | 7 | Explanations = **what-if vs a typical patient** | Shows clinicians the top reasons in plain words; works for any model type |
 | 9 | Accuracy, precision, recall, F1 and confusion matrix **reported but not used for selection**; F1 cut-off chosen on training out-of-fold predictions | With 81% untreated, "always not treated" is 81.3% accurate and useless; choosing a cut-off on the test set would inflate F1 |
 | 10 | **Optuna** run as a second tuner | Matches HyperOpt within 0.002 ROC-AUC — tuning is not the bottleneck |
-| 8 | **Benchmarked 6 model families with HyperOpt** (XGBoost, LightGBM, RF, MLP, GB, LR) | Best challenger (XGBoost) only +0.005 ROC-AUC over 25 splits — below the 0.01 margin and within noise; LR kept |
+| 8 | **Benchmarked 6 model families with HyperOpt** (XGBoost, LightGBM, RF, MLP, GB, LR) | Best challenger (XGBoost) only +0.006 ROC-AUC over 25 splits — below the 0.01 margin and within noise; LR kept |
 
 **Results (holdout, 514 patients):** Logistic Regression ROC-AUC 0.693, CV 0.724 (Gradient Boosting 0.710,
 CV 0.725 — a tie on CV, so Logistic Regression is kept). Probabilities are well calibrated (avg 19.1% predicted
