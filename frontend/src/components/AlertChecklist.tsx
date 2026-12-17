@@ -1,4 +1,4 @@
-import { formatDate, pct } from "../lib/format";
+import { formatDate, formatLikelihood, pct } from "../lib/format";
 import type { Prediction } from "../lib/types";
 
 interface Props {
@@ -37,7 +37,7 @@ export function AlertChecklist({ prediction, diagnosisDate }: Props) {
     {
       label: `Likelihood of treatment below ${pct(prediction.threshold)}`,
       passed: prediction.likelihood_of_treatment < prediction.threshold,
-      detail: pct(prediction.likelihood_of_treatment),
+      detail: formatLikelihood(prediction.likelihood_of_treatment),
     },
   ];
 

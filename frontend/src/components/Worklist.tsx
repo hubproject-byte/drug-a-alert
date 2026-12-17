@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { api, ApiError } from "../lib/api";
-import { formatDate, humanize, pct, STATUS_LABELS } from "../lib/format";
+import { formatDate, humanize, formatLikelihood, STATUS_LABELS } from "../lib/format";
 import type { Options, PatientList, Status, WorklistQuery } from "../lib/types";
 
 const PAGE = 25;
@@ -143,7 +143,7 @@ export function Worklist({ options, selectedId, onSelect, refreshKey }: Props) {
                   <span className={`win win-${p.window_status}`}>{shortWindow(p.window_status, p.window_days_left)}</span>
                 </td>
                 <td className="num">
-                  <span className={p.alert ? "lik lik-low" : "lik"}>{pct(p.likelihood_of_treatment)}</span>
+                  <span className={p.alert ? "lik lik-low" : "lik"}>{formatLikelihood(p.likelihood_of_treatment)}</span>
                 </td>
                 <td><span className={`status status-${p.status}`}>{STATUS_LABELS[p.status]}</span></td>
               </tr>

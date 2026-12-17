@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { api, ApiError } from "../lib/api";
-import { ACTION_LABELS, formatDateTime, pct } from "../lib/format";
+import { ACTION_LABELS, formatDateTime, formatLikelihood } from "../lib/format";
 import type { Action, ActionType } from "../lib/types";
 
 const CHOICES: ActionType[] = ["prescribed", "acknowledged", "not_appropriate", "patient_declined", "dismissed"];
@@ -138,7 +138,7 @@ export function ActionForm({ patientId, history, reviewer, onRecorded }: Props) 
             {history.map((a) => (
               <li key={a.id}>
                 <strong>{ACTION_LABELS[a.action]}</strong> by {a.user}, {formatDateTime(a.created_at)}
-                {a.likelihood !== null && <span className="muted"> (likelihood then {pct(a.likelihood)})</span>}
+                {a.likelihood !== null && <span className="muted"> (likelihood then {formatLikelihood(a.likelihood)})</span>}
                 {a.reason && <div className="history-reason">{a.reason}</div>}
               </li>
             ))}

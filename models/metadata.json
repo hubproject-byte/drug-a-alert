@@ -1,10 +1,10 @@
 {
-  "model_version": "20261217080616-logistic_regression-e2403995",
+  "model_version": "20261217073001-logistic_regression-e2403995",
   "model_type": "Logistic Regression",
-  "trained_at": "2026-12-17T08:06:16+00:00",
-  "git_commit": "cf2aed6",
+  "trained_at": "2026-12-17T07:30:01+00:00",
+  "git_commit": "0ca2c61",
   "training_data_sha256": "e2403995a6bdbf43c25d70840d1c9fbe3066beb38fb969108de514210a657219",
-  "sklearn_version": "1.10.0",
+  "sklearn_version": "1.9.1",
   "alert_threshold": 0.15,
   "cv_folds": 5,
   "champion_margin": 0.01,
@@ -41,9 +41,9 @@
       "treated_rate": 0.1867704280155642,
       "roc_auc": 0.6930322966507176,
       "pr_auc": 0.2961164758986854,
-      "brier": 0.1450188386494148,
-      "log_loss": 0.45361818431084433,
-      "mean_predicted": 0.1909507816592129
+      "brier": 0.14501883864943874,
+      "log_loss": 0.4536181843108946,
+      "mean_predicted": 0.19095078165931548
     },
     "gradient_boosting": {
       "n": 514,
