@@ -121,7 +121,7 @@ STAGES = {
 
 
 def main(argv=None) -> int:
-    parser = argparse.ArgumentParser(description="Drug A alert batch pipeline")
+    parser = argparse.ArgumentParser(description="Drug A Treatment - Review batch pipeline")
     parser.add_argument("stage", choices=STAGES)
     args = parser.parse_args(argv)
 

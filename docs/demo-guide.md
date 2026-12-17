@@ -1,4 +1,4 @@
-# Demo guide: Drug A treatment-gap alerts
+# Demo guide: Drug A Treatment - Review
 
 A presenter's guide for walking stakeholders through the whole solution: the deck first, then a live demo,
 then everything the deck does not cover, then the "why" behind every major decision.
@@ -10,7 +10,7 @@ questions, and Part G is a one-page cheat sheet of every number.
 | Part | Content | Time |
 |---|---|---|
 | [Before the demo](#before-the-demo) | Setup checklist | 10 min before |
-| [A. The deck, slide by slide](#part-a--the-deck-slide-by-slide) | 15 slides | ~20 min |
+| [A. The deck, slide by slide](#part-a--the-deck-slide-by-slide) | 17 slides | ~20 min |
 | [B. Live demo](#part-b--live-demo-click-by-click) | The app, tab by tab | ~10 min |
 | [C. What the deck doesn't cover](#part-c--what-the-deck-doesnt-cover) | Cleaning, features, API, versioning, CI, Docker, monitoring, new UX | for Q&A / deep dives |
 | [D. Glossary](#part-d--glossary-the-terms-in-plain-language) | AUC, precision, recall, F1 and more | reference |
@@ -18,9 +18,15 @@ questions, and Part G is a one-page cheat sheet of every number.
 | [F. Tough questions](#part-f--tough-questions-and-honest-answers) | Limitations, answered honestly | reference |
 | [G. Numbers cheat sheet](#part-g--numbers-cheat-sheet) | Every number on one page | keep open |
 
-> **One-sentence pitch.** "Eight in ten patients who qualify for Drug A never get it; this system flags those
-> who are likely to be missed at the moment of diagnosis, shows the clinician why, and learns from what they
-> do next."
+> **One-sentence pitch.** "Eight in ten patients who qualify for Drug A have no Drug A recorded; this system
+> prompts a care-team review at the moment of diagnosis for those likely to be missed, shows why, and learns
+> from what the reviewer decides."
+
+> **Opening line (from Murugan's review notes).** "I approached this as a clinical workflow and data quality
+> problem first, then as a modelling problem."
+>
+> **Closing line.** "My main design decision was to be precise about what the data supports. I built a working
+> path from prepared data to model scoring and human review, and made the assumptions and limits visible."
 
 ---
 
@@ -69,22 +75,24 @@ interaction warnings, so show those live (Part B).
 
 **Credit the review.** The label and history rules were tightened after Murugan's review of the design:
 TARGET counts Drug A only on or after the diagnosis date, and model history stops the day before diagnosis.
-The model improved slightly with them. Say so when you reach slide 5.
+The model improved slightly with them. Say so when you reach slide 6.
 
 ---
 
 ## Part A — The deck, slide by slide
 
-### Slide 1 — Cover: "Drug A treatment-gap alerts"
+### Slide 1 — Cover: "Drug A Treatment - Review"
 
-**Say:** "This is a decision-support alert. At the moment a patient is diagnosed with Disease X, it flags
-those who qualify for Drug A but probably won't get it. I'll cover the problem, the data and the model, the
-product, how it ships, and how I'd lead the team that builds it."
+**Say:** "I approached this as a clinical workflow and data quality problem first, then as a modelling problem.
+The goal is to help a care team review patients with Disease X who appear eligible for Drug A but have a low
+likelihood of recorded treatment. The model does not decide eligibility or recommend treatment. I'll walk
+through the data and what it can and can't support, the features, model choice and evaluation, the product,
+sizing and how I'd run it safely in production, and how I'd lead the team."
 
 **Framing to land early:** the model doesn't decide anything. It helps a clinician *prioritise* attention.
 The clinician always decides.
 
-### Slide 2 — The problem: "8 in 10 eligible patients did not get Drug A"
+### Slide 2 — The problem: "8 in 10 eligible patients had no Drug A recorded"
 
 **On the slide:** 2,678 eligible Disease X patients; 2,187 (82%) had no Drug A after diagnosis; Drug A only works if
 started within 5 days of symptoms.
@@ -97,11 +105,11 @@ while there's still time."
 **Terms:** *EMR*, the electronic medical record, the system doctors use. *Eligible*, which the next slide defines.
 
 **Likely questions:**
-- *"Is 80% untreated necessarily bad?"* Not every one is a mistake. Some have valid reasons, such as
+- *"Is 82% untreated necessarily bad?"* Not every one is a mistake. Some have valid reasons, such as
   interacting medications or kidney problems. That's why the alert asks the clinician to *review*, records
   their reason, and the Outcomes tab tracks those reasons.
 
-### Slide 3 — The alert: "An alert fires only when all three are true"
+### Slide 3 — The alert: "A review alert fires only when all three are true"
 
 **On the slide:** diagnosed with Disease X **and** eligible (age 12+ and high risk: 65+ or a high-risk
 condition) **and** likelihood of treatment below 15%. The 4-row patient-group table.
@@ -109,7 +117,10 @@ condition) **and** likelihood of treatment below 15%. The 4-row patient-group ta
 **Say:** "Three conditions, all required. First, a Disease X diagnosis: that's the moment we can act.
 Second, eligibility from the brief: 12 or older and high risk, where high risk means 65 or older, or at least
 one high-risk condition. Third, the model says this patient is unlikely to be treated, below 15%. Eligible
-patients who are already likely to be treated don't need an alert. That's how we avoid alert fatigue."
+patients who are already likely to be treated don't need an alert. That's how we avoid alert fatigue. And
+the line under the table matters: the alert asks a person to review. The model doesn't diagnose, decide
+eligibility, prescribe, or prove that treatment was missed. Eligibility is a clinical rule kept separate
+from the model."
 
 **Walk the table:**
 
@@ -145,7 +156,29 @@ sicker than they were. Every run validates the data, and the pipeline stops inst
 - *"What does validation check?"* Event and insurance types are from the allowed list, every patient and
   doctor ID exists, and no event is dated in the future.
 
-### Slide 5 — Features: "One row per patient, as it stood at diagnosis"
+### Slide 5 — Requirements vs data: "What the brief asks, and what this data can support"
+
+**On the slide:** a table of five gaps between the brief or the label and the data, each with how it's
+handled. The 5-day rule is highlighted.
+
+**Say:** "Before modelling I checked what the data can actually support. The brief says Drug A must start
+within 5 days of symptom onset, but the data has no onset date, only dated symptom records. So the 5-day
+rule can't be verified. I kept it as an estimate for the clinician: the earliest recorded symptom in the
+14 days before diagnosis, labelled as an estimate, and it doesn't change who is alerted or what counts as
+treated. There are no episode IDs, so the first Disease X record is the index. There are no times, so
+history stops the day before diagnosis and same-day Drug A counts. The label only means a Drug A record
+exists. And eligibility uses what's recorded: birth year and six conditions. So the results measure
+agreement with recorded treatment, not the rate of clinically missed treatment."
+
+**Likely questions:**
+- *"Should you keep the 5-day rule at all?"* Yes, as context, not as a rule. It's the most important timing
+  fact in the brief and helps a reviewer prioritise ("last day" vs "window passed"). Dropping it would hide
+  the rule; putting it in the label would claim precision the data doesn't have. With real onset dates the
+  same field becomes exact.
+- *"What would fix these gaps?"* Event timestamps, episode identifiers, a recorded symptom-onset date,
+  medication order and administration status, and structured eligibility factors.
+
+### Slide 6 — Features: "One row per patient, as it stood at diagnosis"
 
 **On the slide:** anchored on diagnosis; nothing from the future (only records before the diagnosis date);
 all 6 conditions count; target = Drug A on or after diagnosis; feature groups: access, risk factors, how sick
@@ -173,7 +206,7 @@ medications), and engagement (healthcare visits last year)."
   check.
 - *"The exercise asked for 2 extra features; why 15?"* See Part C.2.
 
-### Slide 6 — Model choice: "Six model families tested; the simplest kept"
+### Slide 7 — Model choice: "Six model families tested; the simplest kept"
 
 **On the slide:**
 - Trained on eligible patients only (0.72 vs 0.69).
@@ -202,7 +235,7 @@ limit is the information in the data, not the algorithm."
   stricter rules, Gradient Boosting led there by 0.017 while 25 splits showed a tie, so the rule now uses
   training-period cross-validation, which is the honest choice. ADR 0002 records the change and its date.
 
-### Slide 7 — Results: "9 in 10 alerts point at a patient who wasn't treated"
+### Slide 8 — Results: "In 9 of 10 alerts, no Drug A was recorded"
 
 **On the slide:** 90% vs 81%; ROC-AUC 0.69; average prediction 19.1% vs actual 18.7%; at 15%, 48% of
 eligible patients alerted, reaching 53% of the untreated.
@@ -221,7 +254,7 @@ untreated patients. That threshold is a business setting, not a code change."
 - *"Why only half of the untreated reached?"* That's the threshold trade-off: reaching more means more
   alerts and lower precision. Show the Alert threshold tab (Part B).
 
-### Slide 8 — Accuracy, precision, recall, F1: "Accuracy hides the gap"
+### Slide 9 — Accuracy, precision, recall, F1: "Accuracy hides the gap"
 
 **On the slide:** baseline "always not treated" 81.3% accuracy, 0% recall; default 0.50 cut-off 79.6%
 accuracy, 2.1% recall; F1-optimal 0.19 cut-off: 63.2% accuracy, 64.6% recall, F1 0.40. The alert view:
@@ -248,7 +281,7 @@ Precision = 222 ÷ (222 + 26) = 89.5%. Recall = 222 ÷ (222 + 196) = 53.1%.
 - *"Why two different 'positive classes'?"* The model predicts *treated*; the alert targets *not treated*.
   Both views are reported so nothing is hidden.
 
-### Slide 9 — Drivers: "Where a patient is diagnosed matters most"
+### Slide 10 — Drivers: "Where a patient is diagnosed matters most"
 
 **On the slide:** share treated by place: telehealth at home 37.9%, … inpatient hospital 1.4%. Same patient
 in three places: 30% / 21% / 7% (alerted in the ER). ER doctors 12% vs family/internal medicine 27%.
@@ -265,7 +298,7 @@ the gap is concentrated in acute settings."
 - *"Does the ER cause lower treatment?"* Not necessarily. These are associations. ER patients may be sicker,
   referred elsewhere, or treated outside this data. See Part F.
 
-### Slide 10 — The product: "Every alert explains itself"
+### Slide 11 — The product: "Every alert explains itself"
 
 **On the slide:** patient 2540 at 1%; read like a lab result; worklist most urgent first; clinicians record
 the outcome.
@@ -277,7 +310,7 @@ worklist puts the least likely to be treated first. The clinician records what h
 appropriate, patient declined, dismissed), signed by name and stored with the model version."
 → Switch to the live demo here (Part B), or at the end.
 
-### Slide 11 — Architecture: "One repository, two services, one source of truth"
+### Slide 12 — Architecture: "One repository, two services, one source of truth"
 
 **On the slide:** monorepo, API + UI; same feature code everywhere; rules live on the server; fails safe and
 visible.
@@ -291,7 +324,40 @@ crashing."
 
 **Terms:** *monorepo*, *microservices*, *training/serving skew*, *degraded mode* (Part D).
 
-### Slide 12 — Delivery: "Every change is tested end to end before it merges"
+### Slide 13 — Sizing: "Small to run, even for a large health system"
+
+**On the slide:** a worked load calculation and a starting footprint (API, database, training, storage).
+
+**Say:** "A quick sizing before production. The case data has about 44 Disease X diagnoses a day, which gives
+about 15 review alerts a day at the 15% threshold. That's the care team's workload, and the real threshold
+should be agreed against review capacity. For infrastructure, assume a large health system with 10,000
+diagnoses a day: about 0.12 requests a second, or 1.2 at a tenfold peak. One API worker measured about 25
+milliseconds a prediction, around 39 a second, so one worker has about thirty times the headroom. Two small
+containers in two zones are for availability, not load. Postgres for actions grows by about a gigabyte a year,
+and training is an offline batch job: ten seconds today, under an hour for a million patients."
+
+**The arithmetic, if asked:**
+
+| Item | Calculation | Result |
+|---|---|---|
+| Review alerts a day (case data) | 1,328 flagged ÷ 91 days | ≈ 15 |
+| Average load (large system) | 10,000 ÷ 86,400 s | ≈ 0.12 requests/s |
+| Peak load | × 10 | ≈ 1.2 requests/s |
+| One worker | 1 ÷ 25 ms (measured p50; p95 29 ms) | ≈ 39 requests/s |
+| Headroom | 39 ÷ 1.2 | ≈ 30× |
+| API memory | measured per process | ≈ 390 MB (allow 1 GB) |
+| Action storage | ~3,300 alerts/day × 365 × ~1 KB | ≈ 1.2 GB/year |
+| Training | ~10 s for 2,700 eligible patients, roughly linear | < 1 hour for 1M patients (estimate) |
+
+**Likely questions:**
+- *"Why two containers if one is enough?"* Availability: one per zone, so a restart or zone outage doesn't
+  stop alerts. Normal care continues anyway if the service is down (the UI shows "unavailable", never a low
+  score).
+- *"Cloud?"* The same plan maps to AWS managed services (API Gateway, Lambda, SageMaker endpoint) or to
+  portable containers on Kubernetes; keep the logic in the app so the platform stays a choice.
+- *"Costs?"* Smallest standard tiers; the real cost driver is EMR integration and people, not compute.
+
+### Slide 14 — Delivery: "Every change is tested end to end before it merges"
 
 **On the slide:** `docker compose up`; four CI gates; everything versioned; path to production.
 
@@ -302,10 +368,12 @@ Every pull request passes four automatic gates:
 3. A full retrain that must still reach ROC-AUC 0.65 and 85% alert precision.
 4. The real containers started and smoke-tested.
 
-Git versions the code and rules, and DVC versions data and models. Every prediction and every clinician
-action carries the model version."
+We version the data snapshot, feature logic, model, eligibility rules, threshold and software release, so
+every result can be traced. Every prediction and every clinician action carries the model version. Retraining
+creates a candidate, never a release: it goes through approval, then shadow scoring or a limited rollout,
+with a tested rollback to the prior approved model."
 
-### Slide 13 — Leading the team: "A small team that owns the alert end to end"
+### Slide 15 — Leading the team: "A small team that owns the alert end to end"
 
 **On the slide:** roles (tech lead, ML ×1–2, backend, frontend, shared MLOps, partners); standards enforced
 by machines; review rules; ship in week one; grow people deliberately.
@@ -316,18 +384,24 @@ quality and containers, so human review focuses on correctness and clinical sens
 reviewed within a day. Rule changes need two approvals plus clinical sign-off. A new engineer ships a
 change in week one, and people grow through 1:1s, pairing across ML and software, and rotating ownership."
 
-### Slide 14 — Next steps: "The first 90 days, and what to watch"
+**Optional, if asked about tools (it's in the speaker notes):** "I used Claude, an AI assistant, to help
+implement and explain parts of the prototype. I own the design choices and assumptions, and I can walk
+through or change any of the code." Murugan's own notes include the same kind of statement; keep it or drop
+it as you prefer.
 
-**Say:** "First month: agree success metrics with clinicians and the brand team, and add sign-on, Postgres
-and staging. Second month: integrate at one pilot site, with dashboards for service, drift and outcomes.
+### Slide 16 — Next steps: "The first 90 days, and what to watch"
+
+**Say:** "First month: agree success metrics, the threshold and review capacity with clinical and operations
+partners, and add sign-on, Postgres and staging. Second month: integrate at one pilot site, with dashboards for service, drift and outcomes.
 Third month: go live at a conservative threshold and review outcomes weekly. Three honest risks:
 - Moderate accuracy: the model prioritises, the clinician decides.
 - Only three months of data, for a new drug whose prescribing changes fast: monitor and retrain monthly.
-- These are associations, not causes: richer features would help most."
+- The label is not the truth: a Drug A record isn't proof of care. Onset dates and episode IDs would help most."
 
-### Slide 15 — Summary
+### Slide 17 — Summary
 
-**Say:** "Find the eligible patients who'd be missed, show why, and learn from every alert. 1,328 flagged;
+**Say:** "My main design decision was to be precise about what the data supports, and to put a person in the
+loop for every alert. 1,328 flagged for review;
 9 in 10 alerts point at someone with no Drug A recorded; four automated gates on every change. Code, docs and the
 model report are on GitHub. Questions?"
 
@@ -353,7 +427,8 @@ Five tabs: **Worklist · Outcomes · Alert threshold · Score a patient · About
 
 ### 3. Patient panel (3 min): open patient 3609, then 2540
 1. **Likelihood like a lab result:** "1%, Low, with the 15% alert line marked."
-2. **Treatment-window notice:** "Diagnosed on day 5 after symptom onset, the last day Drug A can start."
+2. **Treatment-window notice (estimate):** "Diagnosed on day 5 after the first recorded symptom, the last day
+   Drug A can start. It's labelled an estimate because the data has no onset date (slide 5)."
 3. **Interaction warning** (if present): "High-level contraindicated medication on record: check
    interactions."
 4. **Why this patient is flagged:** the four ticks. "The exact rule, applied to this patient."
@@ -718,6 +793,7 @@ safe releases.
 | …exclude Disease X from NUM_CONDITIONS? | Everyone in scope has it, so it would make every patient "high risk" and empty the rule |
 | …a 15% threshold? | Balances fewer, more precise alerts (alert fatigue) against reaching the untreated: 90% precision, 53% reach. It's a business setting to tune in the pilot |
 | …not alert eligible patients who are likely to be treated? | They don't need a nudge; alerting them adds noise and erodes trust |
+| …keep the 5-day rule only as an estimate? | The data has no onset date, so the rule can't be verified; showing a labelled estimate helps reviewers without overclaiming |
 | …don't the window and interaction warnings change who is alerted? | The agreed rule stays the single, auditable definition; these are context for the clinician's judgement |
 
 ### Data and model
@@ -781,6 +857,12 @@ families and two tuners all hit the same ~0.70 ceiling, so the limit is what the
 depends on things like patient preference and the doctor's judgement, which aren't in the data. Used as a
 prioritisation aid, it lifts alert precision from 81% to 90% and points at the settings with the biggest
 gaps. The clinician always decides.
+
+**"The brief has a 5-day rule. Why isn't it in your alert?"**
+Because the data can't verify it: there's no symptom-onset date, only dated symptom records. Using it in the
+label or the rule would claim a precision the data doesn't have. So it's shown as a labelled estimate (first
+recorded symptom in the 14 days before diagnosis) to help the reviewer prioritise, and it becomes exact the
+day onset dates are recorded. Slide 5 lists this and the other data gaps.
 
 **"Half of the untreated patients get no alert."**
 That's the 15% threshold. At 25% the alerts reach 74%, at 88% precision, with about 560 more alerts. The pilot
@@ -856,6 +938,9 @@ Then measure real impact with a stepped rollout.
 | Same patient, 3 places | 30% / 21% / 7% (inputs in Before the demo) |
 | Threshold 10% / 15% / 25% (test) | 34% / 48% / 68% of eligible alerted · precision 94% / 90% / 88% · reach 40% / 53% / 74% |
 | Simulator at 25% (today's patients) | 1,892 alerted (+564), precision 88.0%, recall 73.7% |
+| Review workload (case data) | ≈ 15 review alerts a day (1,328 ÷ 91 days) |
+| Sizing (10,000 diagnoses/day) | ≈ 0.12 req/s avg, ≈ 1.2 req/s peak; one worker ≈ 39 req/s (25 ms) → ≈ 30× headroom |
+| Footprint | 2 × (1 vCPU, 1 GB) API containers; small Postgres (≈ 1.2 GB/year); monthly batch training |
 | Quality gate | ROC-AUC ≥ 0.65, alert precision ≥ 85% |
 | Tests | 84 backend (coverage 79%, gate 75%) + 25 UI |
 | CI jobs | 4: backend, pipeline, frontend, containers |

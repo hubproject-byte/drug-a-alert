@@ -1,6 +1,6 @@
 # Solution architecture
 
-The Drug A alert flags Disease X patients who are **eligible for Drug A but unlikely to be treated**, at the
+Drug A Treatment - Review prompts a care-team review for Disease X patients who are **eligible for Drug A but unlikely to be treated**, at the
 moment of diagnosis, and gives care teams a worklist to review and act on those alerts.
 
 ## System overview

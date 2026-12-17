@@ -1,4 +1,4 @@
-# Drug A Alert
+# Drug A Treatment - Review
 
 [![CI](https://github.com/hubproject-byte/drug-a-alert/actions/workflows/ci.yml/badge.svg)](https://github.com/hubproject-byte/drug-a-alert/actions/workflows/ci.yml)
 

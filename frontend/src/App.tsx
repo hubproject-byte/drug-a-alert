@@ -68,7 +68,7 @@ export default function App() {
     <div className="app">
       <header className="topbar">
         <div className="brand">
-          <h1>Drug A treatment-gap alerts</h1>
+          <h1>Drug A Treatment - Review</h1>
           <p className="counts">
             {stats ? (
               <>

@@ -519,7 +519,7 @@ def create_app(
             state.actions.close()
 
     app = FastAPI(
-        title="Drug A Alert API",
+        title="Drug A Treatment - Review API",
         version="1.0.0",
         description="Scores Disease X patients for likelihood of Drug A treatment and manages "
         "EMR alerts for eligible patients unlikely to be treated.",

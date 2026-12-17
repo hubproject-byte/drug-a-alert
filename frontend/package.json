@@ -3,7 +3,7 @@
   "private": true,
   "version": "1.0.0",
   "type": "module",
-  "description": "Worklist UI for Drug A treatment-gap alerts",
+  "description": "Review worklist UI for the Drug A Treatment - Review",
   "scripts": {
     "dev": "vite",
     "build": "tsc -b && vite build",
