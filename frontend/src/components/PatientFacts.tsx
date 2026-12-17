@@ -27,13 +27,11 @@ export function PatientFacts({ patient }: { patient: PatientDetail }) {
     ["High-risk conditions", conditions.length ? conditions.join(", ") : "None recorded"],
     ["High risk", patient.is_high_risk ? "Yes" : "No", riskReason || undefined],
     [
-      "Symptoms, last 14 days",
+      "Symptoms, 14 days before diagnosis",
       `${f.num_symptoms}`,
       f.days_symptom_to_dx > 0
         ? `first ${f.days_symptom_to_dx} day${f.days_symptom_to_dx === 1 ? "" : "s"} before diagnosis`
-        : f.days_symptom_to_dx === 0
-          ? "first on the day of diagnosis"
-          : "none recorded",
+        : "none recorded before the diagnosis day",
     ],
     ["Difficulty breathing", f.has_difficulty_breathing ? "Yes" : "No"],
     ["Contraindicated medication", CONTRA[f.contraindication_level] ?? "Unknown"],

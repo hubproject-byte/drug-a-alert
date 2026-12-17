@@ -73,9 +73,9 @@ export function ScorePatient({ options }: { options: Options | null }) {
           {select("physician_type", "Physician specialty")}
           {select("physician_state", "Physician state")}
           {select("insurance_type", "Insurance")}
-          <label>Symptoms, last 14 days<input type="number" min={0} max={20} value={form.num_symptoms} onChange={num("num_symptoms")} /></label>
+          <label>Symptoms, 14 days before diagnosis<input type="number" min={0} max={20} value={form.num_symptoms} onChange={num("num_symptoms")} /></label>
           <label>
-            Days from first symptom
+            Days from first symptom to diagnosis
             <input type="number" min={-1} max={14} value={form.days_symptom_to_dx} onChange={num("days_symptom_to_dx")} />
             <span className="hint">−1 if no symptom recorded</span>
           </label>

@@ -107,9 +107,11 @@ eligible patients**.
 
 PR-AUC baseline (random model) = treated rate = {y.mean():.3f}. Lower Brier is better.
 
-**Champion rule:** the simpler, explainable model is kept unless the challenger beats it on holdout ROC-AUC
-by more than {m.metadata["champion_margin"]}. Here {MODEL_NAMES[champ]} scored
-{result.holdout[champ]["roc_auc"]:.3f} vs {MODEL_NAMES[other]} {result.holdout[other]["roc_auc"]:.3f}.
+**Champion rule:** the simpler, explainable model is kept unless the challenger beats it on
+training-period CV ROC-AUC by more than {m.metadata["champion_margin"]}; the holdout is for reporting only.
+Here {MODEL_NAMES[champ]} scored {result.cv[champ]["cv_roc_auc_mean"]:.3f} CV vs {MODEL_NAMES[other]}
+{result.cv[other]["cv_roc_auc_mean"]:.3f} (holdout {result.holdout[champ]["roc_auc"]:.3f} vs
+{result.holdout[other]["roc_auc"]:.3f}).
 
 ![ROC and PR curves](figures/roc_pr_curves.png)
 

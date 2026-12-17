@@ -39,10 +39,25 @@ def _inputs():
                 # Patient 3: 8 y/o with diabetes -> high risk but too young
                 ev(3, "2022-06-01", "CONDITIONS", "DISEASE_X"),
                 ev(3, "2022-05-01", "CONDITIONS", "DIABETES"),
+                # Patient 4: everything on the diagnosis day (order unknown) -> not history;
+                # Drug A on the same day still counts as treated
+                ev(4, "2022-06-10", "CONDITIONS", "DISEASE_X"),
+                ev(4, "2022-06-10", "CONDITIONS", "HYPERTENSION"),
+                ev(4, "2022-06-10", "SYMPTOMS", "FEVER"),
+                ev(4, "2022-06-10", "TREATMENTS", "DRUG A"),
+                # Patient 5: Drug A only BEFORE diagnosis -> not treated for this episode
+                ev(5, "2022-06-10", "CONDITIONS", "DISEASE_X"),
+                ev(5, "2022-06-05", "TREATMENTS", "DRUG A"),
             ]
         )
     )
-    patients = pd.DataFrame({"PATIENT_ID": [1, 2, 3], "BIRTH_YEAR": [1952, 1982, 2014], "GENDER": ["F", "M", "F"]})
+    patients = pd.DataFrame(
+        {
+            "PATIENT_ID": [1, 2, 3, 4, 5],
+            "BIRTH_YEAR": [1952, 1982, 2014, 1992, 1950],
+            "GENDER": ["F", "M", "F", "M", "F"],
+        }
+    )
     physicians = pd.DataFrame(
         {
             "PHYSICIAN_ID": pd.array([10, 20], dtype="Int64"),
@@ -59,15 +74,39 @@ def table():
 
 
 def test_one_row_per_patient(table):
-    assert len(table) == 3 and table.index.is_unique
+    assert len(table) == 5 and table.index.is_unique
 
 
 def test_diagnosis_date_is_earliest(table):
     assert table.loc[1, "DISEASEX_DT"] == pd.Timestamp("2022-06-10")
 
 
-def test_target(table):
-    assert table["TARGET"].to_dict() == {1: 1, 2: 0, 3: 0}
+def test_target_counts_drug_a_on_or_after_diagnosis_only(table):
+    # 1: Drug A the day after; 4: same day (counts); 5: only before diagnosis (doesn't)
+    assert table["TARGET"].to_dict() == {1: 1, 2: 0, 3: 0, 4: 1, 5: 0}
+
+
+def test_diagnosis_day_records_are_not_history(table):
+    """Same-day order is unknown, so diagnosis-day records are not model history."""
+    assert table.loc[4, "NUM_CONDITIONS"] == 0  # hypertension recorded on the diagnosis day
+    assert table.loc[4, "IS_ELIGIBLE"] == 0  # so not high risk at 30
+    assert table.loc[4, "NUM_SYMPTOMS"] == 0
+    assert table.loc[4, "DAYS_SYMPTOM_TO_DX"] == -1
+    # ...but the display-only onset estimate does see the diagnosis-day symptom
+    assert table.loc[4, "SYMPTOM_ONSET_DAYS"] == 0
+    assert table.loc[1, "SYMPTOM_ONSET_DAYS"] == 2
+
+
+def test_cutoff_and_target_rules_come_from_params(table):
+    from dataclasses import replace
+
+    from drug_a_alert.config import load_params
+
+    p = load_params()
+    loose = replace(p, features=replace(p.features, include_diagnosis_day=True, target_on_or_after_diagnosis=False))
+    t = build_model_table(*_inputs(), loose).set_index("PATIENT_ID")
+    assert t.loc[4, "NUM_CONDITIONS"] == 1 and t.loc[4, "NUM_SYMPTOMS"] == 1
+    assert t.loc[5, "TARGET"] == 1  # any Drug A record
 
 
 def test_age_at_diagnosis(table):
