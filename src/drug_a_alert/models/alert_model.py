@@ -37,7 +37,7 @@ FEATURE_LABELS = {
     "HAS_OBESITY": "Obesity",
     "HAS_HYPERTENSION": "Hypertension",
     "HAS_MENTAL_HEALTH_DISORDERS": "Mental health disorder",
-    "NUM_SYMPTOMS": "Symptoms in last 14 days",
+    "NUM_SYMPTOMS": "Symptoms, 14 days before diagnosis",
     "DAYS_SYMPTOM_TO_DX": "Days from first symptom to diagnosis",
     "HAS_DIFFICULTY_BREATHING": "Difficulty breathing",
     "CONTRAINDICATION_LEVEL": "Contraindicated medication level",

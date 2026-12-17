@@ -1,8 +1,8 @@
 {
-  "model_version": "20261217073720-logistic_regression-e2403995",
+  "model_version": "20261217074905-logistic_regression-e2403995",
   "model_type": "Logistic Regression",
-  "trained_at": "2026-12-17T07:37:20+00:00",
-  "git_commit": "494bb1b",
+  "trained_at": "2026-12-17T07:49:05+00:00",
+  "git_commit": "88d5292",
   "training_data_sha256": "e2403995a6bdbf43c25d70840d1c9fbe3066beb38fb969108de514210a657219",
   "sklearn_version": "1.10.0",
   "alert_threshold": 0.15,

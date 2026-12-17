@@ -277,7 +277,7 @@ is not statistically meaningful.
 
 ## Robustness check — 25 paired splits (5×5 repeated CV, all eligible patients)
 
-Choosing the best of 6 models on a single 517-patient holdout overstates the winner's advantage. Re-testing
+Choosing the best of 6 models on a single holdout of about 500 patients overstates the winner's advantage. Re-testing
 the top models on 25 different splits of the same data gives a more reliable estimate:
 
 | Model | Mean ROC-AUC | Mean difference vs LR | Splits where it beats LR |
