@@ -11,7 +11,7 @@ COPY . .
 RUN npm run build
 
 # ---- serve ----
-FROM nginx:1.27-alpine
+FROM nginx:1.31-alpine
 
 # Links the published image to the GitHub repository (required for ghcr.io
 # packages pushed by the CI workflow's token to be writable by this repo).
